@@ -35,6 +35,8 @@ public final class GrudgeConfig {
     public static final ModConfigSpec.IntValue NEMESIS_FIRST_MINUTES;
     public static final ModConfigSpec.IntValue NEMESIS_RETURN_MIN;
     public static final ModConfigSpec.IntValue NEMESIS_RETURN_MAX;
+    public static final ModConfigSpec.IntValue NEMESIS_GIVES_UP;
+    public static final ModConfigSpec.IntValue NEMESIS_SHUT_OUT_MINUTES;
     public static final ModConfigSpec.IntValue NEMESIS_REST_MINUTES;
     public static final ModConfigSpec.IntValue NEMESIS_MAX_LEVEL;
     public static final ModConfigSpec.DoubleValue NEMESIS_RESIST;
@@ -98,6 +100,10 @@ public final class GrudgeConfig {
                 .defineInRange("return_minutes_min", 30, 1, 100000);
         NEMESIS_RETURN_MAX = b.comment("And at most this many, once the player is somewhere it can reach them.")
                 .defineInRange("return_minutes_max", 60, 1, 100000);
+        NEMESIS_GIVES_UP = b.comment("When it can neither get to its player nor shoot at them (they've walled themselves in, say), it leaves after",
+                "this many seconds.").defineInRange("gives_up_seconds", 30, 5, 600);
+        NEMESIS_SHUT_OUT_MINUTES = b.comment("It's back this many minutes of play later, or as soon after that as there is a way to them.")
+                .defineInRange("shut_out_minutes", 10, 1, 10000);
         NEMESIS_REST_MINUTES = b.comment("After beating one, minutes of play before a player can get another.")
                 .defineInRange("rest_minutes", 60, 0, 100000);
         NEMESIS_MAX_LEVEL = b.comment("It gains a level each time it kills its player, up to this.")

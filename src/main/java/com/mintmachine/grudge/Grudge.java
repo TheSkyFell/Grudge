@@ -4,6 +4,7 @@ import org.slf4j.Logger;
 
 import com.mintmachine.grudge.invasion.Invasions;
 import com.mintmachine.grudge.nemesis.NemesisSystem;
+import com.mintmachine.grudge.nemesis.Scars;
 import com.mintmachine.grudge.strength.Strength;
 import com.mojang.logging.LogUtils;
 
@@ -31,6 +32,7 @@ public final class Grudge {
 
     public Grudge(IEventBus modBus, ModContainer container) {
         GrudgeConfig.register(container);
+        Scars.register(modBus);
         Strength.register();
         Invasions.register();
         NemesisSystem.register();

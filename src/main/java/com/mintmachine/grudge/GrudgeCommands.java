@@ -14,7 +14,7 @@ import net.minecraft.commands.arguments.ResourceLocationArgument;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerPlayer;
 
-/** {@code /grudge}: anyone can see their own strength; the rest is for operators. */
+/** {@code /grudge}: anyone can see their own strength and nemesis; the rest is for operators. */
 final class GrudgeCommands {
     private GrudgeCommands() {
     }
@@ -41,17 +41,22 @@ final class GrudgeCommands {
                         .then(Commands.literal("stop").then(Commands.argument("player", EntityArgument.player())
                                 .executes(context -> run(context.getSource(), EntityArgument.getPlayer(context, "player"),
                                         Invasions::stop)))))
-                .then(Commands.literal("nemesis").requires(source -> source.hasPermission(2))
-                        .then(Commands.literal("info").then(Commands.argument("player", EntityArgument.player())
+                .then(Commands.literal("nemesis")
+                        .executes(context -> {
+                            Component page = NemesisSystem.page(context.getSource().getPlayerOrException());
+                            context.getSource().sendSuccess(() -> page, false);
+                            return 1;
+                        })
+                        .then(Commands.literal("info").requires(source -> source.hasPermission(2)).then(Commands.argument("player", EntityArgument.player())
                                 .executes(context -> {
                                     Component text = NemesisSystem.describe(EntityArgument.getPlayer(context, "player"));
                                     context.getSource().sendSuccess(() -> text, false);
                                     return 1;
                                 })))
-                        .then(Commands.literal("send").then(Commands.argument("player", EntityArgument.player())
+                        .then(Commands.literal("send").requires(source -> source.hasPermission(2)).then(Commands.argument("player", EntityArgument.player())
                                 .executes(context -> run(context.getSource(), EntityArgument.getPlayer(context, "player"),
                                         NemesisSystem::send))))
-                        .then(Commands.literal("forget").then(Commands.argument("player", EntityArgument.player())
+                        .then(Commands.literal("forget").requires(source -> source.hasPermission(2)).then(Commands.argument("player", EntityArgument.player())
                                 .executes(context -> run(context.getSource(), EntityArgument.getPlayer(context, "player"),
                                         NemesisSystem::forget))))));
     }

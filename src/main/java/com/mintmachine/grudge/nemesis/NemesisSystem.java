@@ -21,6 +21,7 @@ import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.chat.Component;
+import net.minecraft.network.chat.ComponentUtils;
 import net.minecraft.network.chat.MutableComponent;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.resources.ResourceLocation;
@@ -59,6 +60,7 @@ import net.neoforged.neoforge.event.entity.living.LivingDamageEvent;
 import net.neoforged.neoforge.event.entity.living.LivingDeathEvent;
 import net.neoforged.neoforge.event.entity.living.LivingIncomingDamageEvent;
 import net.neoforged.neoforge.event.entity.living.LivingShieldBlockEvent;
+import net.neoforged.neoforge.event.entity.player.CriticalHitEvent;
 import net.neoforged.neoforge.event.entity.player.PlayerEvent;
 import net.neoforged.neoforge.event.server.ServerStoppingEvent;
 import net.neoforged.neoforge.event.tick.ServerTickEvent;
@@ -87,6 +89,17 @@ public final class NemesisSystem {
         NeoForge.EVENT_BUS.addListener(NemesisSystem::onIncoming);
         NeoForge.EVENT_BUS.addListener(NemesisSystem::onDamage);
         NeoForge.EVENT_BUS.addListener(NemesisSystem::onBlock);
+        NeoForge.EVENT_BUS.addListener(EventPriority.LOWEST, (CriticalHitEvent event) -> {
+            if (event.getEntity() instanceof ServerPlayer player && !(player instanceof FakePlayer)
+                    && event.getTarget() instanceof Enemy) {
+                StyleMemory.blow(player, event.isCriticalHit());
+                Hunt hunt = hunt(event.getTarget());
+                if (hunt != null && hunt.nemesis.bracesForJumps()) {
+                    event.setCriticalHit(false);
+                }
+            }
+        });
+        Habits.register();
         NeoForge.EVENT_BUS.addListener((EntityJoinLevelEvent event) -> {
             // a copy, or one left behind by a restart: the real one is kept with the world, not as a mob
             if (!event.getLevel().isClientSide() && isNemesis(event.getEntity()) && !isHunting(event.getEntity())) {
@@ -166,9 +179,15 @@ public final class NemesisSystem {
         if (player != null) {
             StyleMemory.add(player, style, Math.min(event.getNewDamage(), target.getMaxHealth()));
             Hunt hunt = hunt(target);
-            if (hunt != null && style == CombatStyle.MELEE) {
-                hunt.tookMeleeHit();
+            if (hunt != null && player.getUUID().equals(hunt.nemesis.player)) {
+                hunt.hurt(event.getSource(), style, event.getNewDamage(), player);
             }
+            if (style == CombatStyle.MELEE) {
+                Habits.blow(player, target);
+            }
+        } else if (style == null && hunt(target) instanceof Hunt hunt
+                && target.level().getPlayerByUUID(hunt.nemesis.player) instanceof ServerPlayer hunted) {
+            hunt.hurt(event.getSource(), null, event.getNewDamage(), hunted);
         }
     }
 
@@ -215,6 +234,7 @@ public final class NemesisSystem {
         }
         Hunt beaten = hunt(event.getEntity());
         if (beaten != null) {
+            beaten.beaten();
             beaten(beaten, event);
             return;
         }
@@ -287,20 +307,33 @@ public final class NemesisSystem {
     private static void won(Hunt hunt, ServerPlayer player) {
         Nemesis nemesis = hunt.nemesis;
         nemesis.level = Math.min(GrudgeConfig.NEMESIS_MAX_LEVEL.get(), nemesis.level + 1);
+        nemesis.kills++;
+        nemesis.ending = Nemesis.Ending.WON;
+        nemesis.mark(hunt.scar());
         nemesis.learn(player);
         nemesis.returns = nextVisit(player, 1.0);
         HUNTS.remove(player.getUUID());
         hunt.end(true);
         NemesisData.get(player.server).setDirty();
         player.sendSystemMessage(Component.translatable("grudge.nemesis.wins", nemesis.fullName(), roman(nemesis.level)));
+        Talk.say(nemesis, player, Talk.WINS);
     }
 
     private static void leave(Hunt hunt, ServerPlayer player, boolean vanish) {
         HUNTS.remove(hunt.nemesis.player);
         hunt.end(vanish);
         if (player != null) {
-            hunt.nemesis.learn(player);
-            hunt.nemesis.returns = nextVisit(player, 0.5);
+            Nemesis nemesis = hunt.nemesis;
+            nemesis.learn(player);
+            nemesis.ending = hunt.ending();
+            nemesis.returns = nemesis.ending == Nemesis.Ending.COULD_NOT_REACH
+                    ? played(player) + GrudgeConfig.NEMESIS_SHUT_OUT_MINUTES.get() * 1200L : nextVisit(player, 0.5);
+            nemesis.mark(hunt.scar());
+            if (nemesis.ending == Nemesis.Ending.PLAYER_FLED) {
+                nemesis.escapes++;
+            }
+            Talk.say(nemesis, player, nemesis.ending == Nemesis.Ending.PLAYER_FLED ? Talk.LOST_YOU
+                    : nemesis.ending == Nemesis.Ending.COULD_NOT_REACH ? Talk.CANNOT_REACH : Talk.HAD_ENOUGH);
             player.sendSystemMessage(Component.translatable("grudge.nemesis.leaves", hunt.nemesis.fullName())
                     .withStyle(ChatFormatting.GRAY));
         }
@@ -316,6 +349,7 @@ public final class NemesisSystem {
         data.nemeses.remove(nemesis.player);
         ServerPlayer player = server.getPlayerList().getPlayer(nemesis.player);
         if (player != null) {
+            Talk.say(nemesis, player, Talk.DIES);
             data.restUntil.put(nemesis.player, played(player) + GrudgeConfig.NEMESIS_REST_MINUTES.get() * 1200L);
             server.getPlayerList().broadcastSystemMessage(Component.translatable("grudge.nemesis.beaten",
                     player.getDisplayName(), nemesis.fullName(), roman(nemesis.level)).withStyle(ChatFormatting.GOLD), false);
@@ -413,6 +447,7 @@ public final class NemesisSystem {
         mob.setCustomNameVisible(true);
         mob.setPersistenceRequired();
         mob.setCanPickUpLoot(false);
+        Scars.show(mob, nemesis.scars);
         Hunt hunt = new Hunt(nemesis, mob);
         HUNTS.put(nemesis.player, hunt);
         if (!level.addFreshEntity(mob)) {
@@ -426,14 +461,10 @@ public final class NemesisSystem {
         level.playSound(null, player.blockPosition(), SoundEvents.RAID_HORN.value(), SoundSource.HOSTILE, 32.0F, 0.7F);
         MutableComponent words = Component.translatable("grudge.nemesis.returns", nemesis.fullName(), roman(nemesis.level));
         player.sendSystemMessage(words);
-        for (CombatStyle style : CombatStyle.values()) {
-            if (nemesis.knows(style)) {
-                player.sendSystemMessage(Component.translatable("grudge.nemesis.learned." + style.key())
-                        .withStyle(ChatFormatting.GRAY));
-            }
-        }
-        if (nemesis.breaksShields()) {
-            player.sendSystemMessage(Component.translatable("grudge.nemesis.learned.shield").withStyle(ChatFormatting.GRAY));
+        List<Component> knows = knows(nemesis);
+        if (!knows.isEmpty()) {
+            player.sendSystemMessage(Component.translatable("grudge.page.knows",
+                    ComponentUtils.formatList(knows, Component.literal(", "))).withStyle(ChatFormatting.GRAY));
         }
         return true;
     }
@@ -508,6 +539,80 @@ public final class NemesisSystem {
     }
 
     // ---- for the command and the tests
+
+    /** What a player may know about their own nemesis. */
+    public static Component page(ServerPlayer player) {
+        Nemesis nemesis = NemesisData.get(player.server).nemeses.get(player.getUUID());
+        MutableComponent page = Component.empty();
+        if (nemesis == null) {
+            page.append(Component.translatable("grudge.page.none"));
+        } else {
+            page.append(Component.translatable("grudge.page.name", nemesis.fullName(), roman(nemesis.level),
+                    BuiltInRegistries.ENTITY_TYPE.get(nemesis.type).getDescription()));
+            line(page, Component.translatable(nemesis.kills == 1 ? "grudge.page.killed_once" : "grudge.page.killed",
+                    nemesis.kills));
+            if (nemesis.escapes > 0) {
+                line(page, Component.translatable(nemesis.escapes == 1 ? "grudge.page.escaped_once" : "grudge.page.escaped",
+                        nemesis.escapes));
+            }
+            List<Component> knows = knows(nemesis);
+            line(page, knows.isEmpty() ? Component.translatable("grudge.page.knows_nothing")
+                    : Component.translatable("grudge.page.knows", ComponentUtils.formatList(knows, Component.literal(", "))));
+            List<Component> scars = new ArrayList<>();
+            for (Scar scar : Scar.values()) {
+                if ((nemesis.scars & scar.bit()) != 0) {
+                    scars.add(Component.translatable("grudge.page.scar." + scar.key()));
+                }
+            }
+            if (!scars.isEmpty()) {
+                line(page, Component.translatable("grudge.page.scars",
+                        ComponentUtils.formatList(scars, Component.literal(", "))));
+            }
+            long minutes = (nemesis.returns - played(player)) / 1200L;
+            line(page, Component.translatable("grudge.page.when." + (HUNTS.containsKey(player.getUUID()) ? "here"
+                    : minutes > 20 ? "later" : minutes > 5 ? "soon" : "now")));
+        }
+        double[] damage = StyleMemory.damage(player);
+        double sum = 0.0;
+        for (double part : damage) {
+            sum += part;
+        }
+        if (sum >= StyleMath.ENOUGH) {
+            List<Component> styles = new ArrayList<>();
+            for (CombatStyle style : CombatStyle.values()) {
+                long percent = Math.round(damage[style.ordinal()] / sum * 100.0);
+                if (percent > 0) {
+                    styles.add(Component.translatable("grudge.page.style." + style.key(), percent));
+                }
+            }
+            line(page, Component.translatable("grudge.page.you",
+                    ComponentUtils.formatList(styles, Component.literal(", "))));
+        }
+        return page;
+    }
+
+    private static List<Component> knows(Nemesis nemesis) {
+        List<Component> knows = new ArrayList<>();
+        for (CombatStyle style : CombatStyle.values()) {
+            if (nemesis.knows(style)) {
+                knows.add(Component.translatable("grudge.page.knows." + style.key()));
+            }
+        }
+        if (nemesis.breaksShields()) {
+            knows.add(Component.translatable("grudge.page.knows.shield"));
+        }
+        if (nemesis.bracesForJumps()) {
+            knows.add(Component.translatable("grudge.page.knows.jumps"));
+        }
+        if (nemesis.chasesRunners()) {
+            knows.add(Component.translatable("grudge.page.knows.runs"));
+        }
+        return knows;
+    }
+
+    private static void line(MutableComponent page, MutableComponent text) {
+        page.append("\n").append(text.withStyle(ChatFormatting.GRAY));
+    }
 
     public static Component describe(ServerPlayer player) {
         Nemesis nemesis = NemesisData.get(player.server).nemeses.get(player.getUUID());
