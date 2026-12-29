@@ -1,0 +1,57 @@
+modLoader="javafml"
+loaderVersion="${loader_version_range}"
+license="${mod_license}"
+
+[[mods]]
+modId="${mod_id}"
+version="${mod_version}"
+displayName="${mod_name}"
+authors="${mod_authors}"
+credits="Based on Adaptive Nemesis by U_Love (MIT). Made for the Create: Mint & Machine modpack"
+description='''
+Monsters that keep up with each player. Health and hits follow the player's own strength: armor, enchantments and their best weapon, guns and Ars Nouveau spells included, or what their fights have shown. Invasions in waves can be called with a drink (data files). And a monster that kills you becomes your nemesis: it comes back for you with an answer to the way you fight, until you beat it.
+'''
+
+[[mixins]]
+config="grudge.mixins.json"
+
+[[dependencies.${mod_id}]]
+    modId="neoforge"
+    type="required"
+    versionRange="${neo_version_range}"
+    ordering="NONE"
+    side="BOTH"
+
+[[dependencies.${mod_id}]]
+    modId="minecraft"
+    type="required"
+    versionRange="${minecraft_version_range}"
+    ordering="NONE"
+    side="BOTH"
+
+[[dependencies.${mod_id}]]
+    modId="ars_nouveau"
+    type="optional"
+    versionRange="[0,)"
+    ordering="AFTER"
+    side="BOTH"
+
+[[dependencies.${mod_id}]]
+    modId="tacz"
+    type="optional"
+    versionRange="[0,)"
+    ordering="AFTER"
+    side="BOTH"
+
+[[dependencies.${mod_id}]]
+    modId="openpartiesandclaims"
+    type="optional"
+    versionRange="[0,)"
+    ordering="AFTER"
+    side="BOTH"
+
+[[dependencies.${mod_id}]]
+    modId="adaptive_nemesis"
+    type="incompatible"
+    versionRange="[0,)"
+    reason="Grudge is based on it and does the same things"

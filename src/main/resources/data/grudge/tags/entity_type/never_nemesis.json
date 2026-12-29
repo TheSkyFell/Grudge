@@ -1,0 +1,16 @@
+{
+  "values": [
+    "minecraft:creeper",
+    "minecraft:vex",
+    "minecraft:guardian",
+    "minecraft:elder_guardian",
+    "minecraft:shulker",
+    "minecraft:silverfish",
+    "minecraft:endermite",
+    "minecraft:blaze",
+    "minecraft:warden",
+    "minecraft:ravager",
+    "minecraft:drowned",
+    "minecraft:breeze"
+  ]
+}

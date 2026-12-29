@@ -1,0 +1,548 @@
+package com.mintmachine.grudge.nemesis;
+
+import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.UUID;
+
+import com.mintmachine.grudge.Grudge;
+import com.mintmachine.grudge.GrudgeConfig;
+import com.mintmachine.grudge.invasion.InvasionPlace;
+import com.mintmachine.grudge.invasion.Invasions;
+import com.mintmachine.grudge.strength.FightMemory;
+import com.mintmachine.grudge.strength.Strength;
+
+import net.minecraft.ChatFormatting;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
+import net.minecraft.core.SectionPos;
+import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.core.registries.Registries;
+import net.minecraft.nbt.CompoundTag;
+import net.minecraft.network.chat.Component;
+import net.minecraft.network.chat.MutableComponent;
+import net.minecraft.resources.ResourceKey;
+import net.minecraft.resources.ResourceLocation;
+import net.minecraft.server.MinecraftServer;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.sounds.SoundEvents;
+import net.minecraft.sounds.SoundSource;
+import net.minecraft.stats.Stats;
+import net.minecraft.tags.TagKey;
+import net.minecraft.world.Difficulty;
+import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.EntityType;
+import net.minecraft.world.entity.ExperienceOrb;
+import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.entity.Mob;
+import net.minecraft.world.entity.PathfinderMob;
+import net.minecraft.world.entity.ai.attributes.Attribute;
+import net.minecraft.world.entity.ai.attributes.AttributeInstance;
+import net.minecraft.world.entity.ai.attributes.AttributeModifier;
+import net.minecraft.world.entity.ai.attributes.Attributes;
+import net.minecraft.world.entity.monster.Enemy;
+import net.minecraft.world.entity.monster.RangedAttackMob;
+import net.minecraft.world.level.pathfinder.Path;
+import net.minecraft.world.level.storage.loot.LootParams;
+import net.minecraft.world.level.storage.loot.LootTable;
+import net.minecraft.world.level.storage.loot.parameters.LootContextParamSets;
+import net.minecraft.world.level.storage.loot.parameters.LootContextParams;
+import net.neoforged.bus.api.EventPriority;
+import net.neoforged.neoforge.common.NeoForge;
+import net.neoforged.neoforge.common.util.FakePlayer;
+import net.neoforged.neoforge.event.entity.EntityJoinLevelEvent;
+import net.neoforged.neoforge.event.entity.EntityLeaveLevelEvent;
+import net.neoforged.neoforge.event.entity.living.LivingConversionEvent;
+import net.neoforged.neoforge.event.entity.living.LivingDamageEvent;
+import net.neoforged.neoforge.event.entity.living.LivingDeathEvent;
+import net.neoforged.neoforge.event.entity.living.LivingIncomingDamageEvent;
+import net.neoforged.neoforge.event.entity.living.LivingShieldBlockEvent;
+import net.neoforged.neoforge.event.entity.player.PlayerEvent;
+import net.neoforged.neoforge.event.server.ServerStoppingEvent;
+import net.neoforged.neoforge.event.tick.ServerTickEvent;
+
+/**
+ * A monster that kills a player becomes their nemesis. It leaves, and comes back for them later, stronger each time it
+ * wins, with an answer to the way they fought when it last saw them ({@link CombatStyle}): it takes less damage from that
+ * style, and closes in on archers and mages, shoves off those who crowd it, scatters pets and breaks shields. It only
+ * knows what it saw, so a player who changes their style has the better of it, until the next time.
+ */
+public final class NemesisSystem {
+    private static final String TAG = Grudge.MOD_ID + ":nemesis";
+    private static final ResourceLocation MODIFIER = Grudge.id("nemesis");
+    private static final TagKey<EntityType<?>> NEVER = TagKey.create(Registries.ENTITY_TYPE, Grudge.id("never_nemesis"));
+    /** Hunts now, by player. */
+    private static final Map<UUID, Hunt> HUNTS = new HashMap<>();
+    /** Monsters that just made their kill and are about to leave, with the tick they do. */
+    private static final Map<Mob, Integer> LEAVING = new HashMap<>();
+
+    private NemesisSystem() {
+    }
+
+    public static void register() {
+        NeoForge.EVENT_BUS.addListener(EventPriority.LOWEST, NemesisSystem::onDeath);
+        NeoForge.EVENT_BUS.addListener(NemesisSystem::onTick);
+        NeoForge.EVENT_BUS.addListener(NemesisSystem::onIncoming);
+        NeoForge.EVENT_BUS.addListener(NemesisSystem::onDamage);
+        NeoForge.EVENT_BUS.addListener(NemesisSystem::onBlock);
+        NeoForge.EVENT_BUS.addListener((EntityJoinLevelEvent event) -> {
+            // a copy, or one left behind by a restart: the real one is kept with the world, not as a mob
+            if (!event.getLevel().isClientSide() && isNemesis(event.getEntity()) && !isHunting(event.getEntity())) {
+                event.setCanceled(true);
+            }
+        });
+        NeoForge.EVENT_BUS.addListener((EntityLeaveLevelEvent event) -> {
+            if (event.getEntity() instanceof Mob mob && isHunting(mob) && !mob.isDeadOrDying()) {
+                Hunt hunt = HUNTS.get(player(mob));
+                ServerPlayer player = hunt.level().getServer().getPlayerList().getPlayer(hunt.nemesis.player);
+                leave(hunt, player, false);
+            }
+        });
+        NeoForge.EVENT_BUS.addListener((LivingConversionEvent.Pre event) -> {
+            if (isNemesis(event.getEntity())) {
+                event.setCanceled(true);
+            }
+        });
+        NeoForge.EVENT_BUS.addListener((PlayerEvent.PlayerLoggedOutEvent event) -> {
+            Hunt hunt = HUNTS.get(event.getEntity().getUUID());
+            if (hunt != null) {
+                leave(hunt, (ServerPlayer) event.getEntity(), true);
+            }
+        });
+        NeoForge.EVENT_BUS.addListener((ServerStoppingEvent event) -> {
+            for (Hunt hunt : List.copyOf(HUNTS.values())) {
+                leave(hunt, event.getServer().getPlayerList().getPlayer(hunt.nemesis.player), true);
+            }
+            LEAVING.keySet().forEach(Entity::discard);
+            LEAVING.clear();
+        });
+    }
+
+    public static boolean isNemesis(Entity entity) {
+        return entity.getPersistentData().hasUUID(TAG);
+    }
+
+    private static UUID player(Entity nemesis) {
+        return nemesis.getPersistentData().getUUID(TAG);
+    }
+
+    private static boolean isHunting(Entity entity) {
+        Hunt hunt = isNemesis(entity) ? HUNTS.get(player(entity)) : null;
+        return hunt != null && hunt.mob == entity;
+    }
+
+    private static Hunt hunt(Entity entity) {
+        return isHunting(entity) ? HUNTS.get(player(entity)) : null;
+    }
+
+    private static long played(ServerPlayer player) {
+        return player.getStats().getValue(Stats.CUSTOM.get(Stats.PLAY_TIME));
+    }
+
+    // ---- how a player fights
+
+    private static void onDamage(LivingDamageEvent.Post event) {
+        LivingEntity target = event.getEntity();
+        if (target.level().isClientSide() || event.getNewDamage() <= 0.0F) {
+            return;
+        }
+        if (target instanceof ServerPlayer player) {
+            if (event.getSource().getEntity() instanceof Enemy) {
+                StyleMemory.hit(player, false);
+                Hunt hunt = hunt(event.getSource().getEntity());
+                if (hunt != null) {
+                    hunt.hitsLanded++;
+                }
+            }
+            return;
+        }
+        if (!(target instanceof Enemy) && !Grudge.isBoss(target)) {
+            return;
+        }
+        CombatStyle style = CombatStyle.of(event.getSource());
+        ServerPlayer player = style == null ? null : FightMemory.attacker(event.getSource().getEntity());
+        if (player != null) {
+            StyleMemory.add(player, style, Math.min(event.getNewDamage(), target.getMaxHealth()));
+            Hunt hunt = hunt(target);
+            if (hunt != null && style == CombatStyle.MELEE) {
+                hunt.tookMeleeHit();
+            }
+        }
+    }
+
+    private static void onBlock(LivingShieldBlockEvent event) {
+        if (!event.getBlocked() || !(event.getEntity() instanceof ServerPlayer player)
+                || !(event.getDamageSource().getEntity() instanceof Enemy)) {
+            return;
+        }
+        StyleMemory.hit(player, true);
+        Hunt hunt = hunt(event.getDamageSource().getEntity());
+        if (hunt != null) {
+            hunt.hitsLanded++;
+            if (hunt.nemesis.breaksShields()) {
+                player.disableShield();
+            }
+        }
+    }
+
+    private static void onIncoming(LivingIncomingDamageEvent event) {
+        Hunt hunt = hunt(event.getEntity());
+        if (hunt == null) {
+            if (LEAVING.containsKey(event.getEntity())) {
+                event.setCanceled(true);
+            }
+            return;
+        }
+        CombatStyle style = CombatStyle.of(event.getSource());
+        // it has learned to watch its step: falls do nothing, traps and machines half
+        double through = style != null ? hunt.nemesis.through(style)
+                : event.getSource().is(net.minecraft.tags.DamageTypeTags.IS_FALL) ? 0.0
+                : event.getSource().is(net.minecraft.tags.DamageTypeTags.BYPASSES_INVULNERABILITY) ? 1.0 : 0.5;
+        if (through <= 0.0) {
+            event.setCanceled(true);
+        } else {
+            event.setAmount((float) (event.getAmount() * through));
+        }
+    }
+
+    // ---- kills
+
+    private static void onDeath(LivingDeathEvent event) {
+        if (event.getEntity().level().isClientSide()) {
+            return;
+        }
+        Hunt beaten = hunt(event.getEntity());
+        if (beaten != null) {
+            beaten(beaten, event);
+            return;
+        }
+        if (!(event.getEntity() instanceof ServerPlayer player) || player instanceof FakePlayer) {
+            return;
+        }
+        Hunt hunt = HUNTS.get(player.getUUID());
+        if (hunt != null) {
+            if (event.getSource().getEntity() == hunt.mob) {
+                won(hunt, player);
+            } else {
+                leave(hunt, player, true);
+            }
+            return;
+        }
+        if (GrudgeConfig.NEMESIS.get() && event.getSource().getEntity() instanceof Mob killer && suits(killer)) {
+            NemesisData data = NemesisData.get(player.server);
+            long played = played(player);
+            if (!data.nemeses.containsKey(player.getUUID()) && played >= GrudgeConfig.NEMESIS_FIRST_MINUTES.get() * 1200L
+                    && played >= data.restUntil.getOrDefault(player.getUUID(), 0L)) {
+                rise(data, player, killer);
+            }
+        }
+    }
+
+    /** Whether this kind of monster can become one: it walks, it fights, and it isn't a boss. */
+    private static boolean suits(Mob mob) {
+        AttributeInstance attack = mob.getAttribute(Attributes.ATTACK_DAMAGE);
+        return mob instanceof Enemy && mob instanceof PathfinderMob && mob.isAlive() && !Grudge.isBoss(mob)
+                && !mob.getType().is(NEVER) && !isNemesis(mob) && mob.getAttributeBaseValue(Attributes.MAX_HEALTH) <= 200.0
+                && (mob instanceof RangedAttackMob || attack != null && attack.getValue() > 0.0);
+    }
+
+    private static void rise(NemesisData data, ServerPlayer player, Mob killer) {
+        Nemesis nemesis = new Nemesis(player.getUUID(), BuiltInRegistries.ENTITY_TYPE.getKey(killer.getType()),
+                body(killer), Nemesis.pickName(killer.getRandom()), 1);
+        nemesis.learn(player);
+        nemesis.returns = nextVisit(player, 1.0);
+        data.nemeses.put(player.getUUID(), nemesis);
+        data.setDirty();
+        killer.setCustomName(nemesis.fullName());
+        killer.setCustomNameVisible(true);
+        killer.setTarget(null);
+        killer.setNoAi(true);
+        LEAVING.put(killer, player.server.getTickCount() + 60);
+        player.sendSystemMessage(Component.translatable("grudge.nemesis.rises", nemesis.fullName()));
+    }
+
+    /** What the monster is, without where it is, how it's doing and what this mod did to it. */
+    private static CompoundTag body(Mob mob) {
+        CompoundTag body = mob.saveWithoutId(new CompoundTag());
+        for (String key : new String[] {"UUID", "Pos", "Motion", "Rotation", "Passengers", "leash", "Leash", "HurtTime",
+                "DeathTime", "HurtByTimestamp", "Fire", "FallDistance", "active_effects", "Brain", "Health", "Glowing",
+                "NoAI", "CustomName", "CustomNameVisible", "AngryAt", "AngerTime"}) {
+            body.remove(key);
+        }
+        if (body.contains("NeoForgeData")) {
+            CompoundTag extra = body.getCompound("NeoForgeData");
+            List.copyOf(extra.getAllKeys()).stream().filter(key -> key.startsWith(Grudge.MOD_ID + ":")).forEach(extra::remove);
+        }
+        return body;
+    }
+
+    private static long nextVisit(ServerPlayer player, double share) {
+        int min = GrudgeConfig.NEMESIS_RETURN_MIN.get();
+        int max = Math.max(min, GrudgeConfig.NEMESIS_RETURN_MAX.get());
+        return played(player) + (long) ((min + player.getRandom().nextInt(max - min + 1)) * 1200L * share);
+    }
+
+    private static void won(Hunt hunt, ServerPlayer player) {
+        Nemesis nemesis = hunt.nemesis;
+        nemesis.level = Math.min(GrudgeConfig.NEMESIS_MAX_LEVEL.get(), nemesis.level + 1);
+        nemesis.learn(player);
+        nemesis.returns = nextVisit(player, 1.0);
+        HUNTS.remove(player.getUUID());
+        hunt.end(true);
+        NemesisData.get(player.server).setDirty();
+        player.sendSystemMessage(Component.translatable("grudge.nemesis.wins", nemesis.fullName(), roman(nemesis.level)));
+    }
+
+    private static void leave(Hunt hunt, ServerPlayer player, boolean vanish) {
+        HUNTS.remove(hunt.nemesis.player);
+        hunt.end(vanish);
+        if (player != null) {
+            hunt.nemesis.learn(player);
+            hunt.nemesis.returns = nextVisit(player, 0.5);
+            player.sendSystemMessage(Component.translatable("grudge.nemesis.leaves", hunt.nemesis.fullName())
+                    .withStyle(ChatFormatting.GRAY));
+        }
+        NemesisData.get(hunt.level().getServer()).setDirty();
+    }
+
+    private static void beaten(Hunt hunt, LivingDeathEvent event) {
+        Nemesis nemesis = hunt.nemesis;
+        MinecraftServer server = hunt.level().getServer();
+        HUNTS.remove(nemesis.player);
+        hunt.end(false);
+        NemesisData data = NemesisData.get(server);
+        data.nemeses.remove(nemesis.player);
+        ServerPlayer player = server.getPlayerList().getPlayer(nemesis.player);
+        if (player != null) {
+            data.restUntil.put(nemesis.player, played(player) + GrudgeConfig.NEMESIS_REST_MINUTES.get() * 1200L);
+            server.getPlayerList().broadcastSystemMessage(Component.translatable("grudge.nemesis.beaten",
+                    player.getDisplayName(), nemesis.fullName(), roman(nemesis.level)).withStyle(ChatFormatting.GOLD), false);
+        }
+        data.setDirty();
+        ResourceKey<LootTable> table = ResourceKey.create(Registries.LOOT_TABLE, Grudge.id("nemesis/level_" + nemesis.level));
+        LootParams params = new LootParams.Builder(hunt.level()).withParameter(LootContextParams.THIS_ENTITY, hunt.mob)
+                .withParameter(LootContextParams.ORIGIN, hunt.mob.position())
+                .withParameter(LootContextParams.DAMAGE_SOURCE, event.getSource()).create(LootContextParamSets.ENTITY);
+        server.reloadableRegistries().getLootTable(table).getRandomItems(params).forEach(hunt.mob::spawnAtLocation);
+        ExperienceOrb.award(hunt.level(), hunt.mob.position(), 40 * nemesis.level);
+    }
+
+    private static String roman(int level) {
+        return new String[] {"I", "II", "III", "IV", "V"}[Math.clamp(level, 1, 5) - 1];
+    }
+
+    // ---- visits
+
+    private static void onTick(ServerTickEvent.Post event) {
+        MinecraftServer server = event.getServer();
+        LEAVING.entrySet().removeIf(entry -> {
+            if (server.getTickCount() >= entry.getValue()) {
+                Hunt.vanish(entry.getKey());
+                return true;
+            }
+            return false;
+        });
+        for (Hunt hunt : List.copyOf(HUNTS.values())) {
+            ServerPlayer player = server.getPlayerList().getPlayer(hunt.nemesis.player);
+            if (player == null || hunt.tick(player)) {
+                leave(hunt, player, true);
+            }
+        }
+        if (server.getTickCount() % 20 == 0 && GrudgeConfig.NEMESIS.get()) {
+            NemesisData data = NemesisData.get(server);
+            if (!data.nemeses.isEmpty()) {
+                for (ServerPlayer player : new ArrayList<>(server.getPlayerList().getPlayers())) {
+                    Nemesis nemesis = data.nemeses.get(player.getUUID());
+                    if (nemesis != null && !HUNTS.containsKey(player.getUUID()) && played(player) >= nemesis.returns
+                            && notNow(player) == null) {
+                        come(nemesis, player);
+                    }
+                }
+            }
+        }
+    }
+
+    /** Why it doesn't come to this player now, or null. */
+    private static String notNow(ServerPlayer player) {
+        if (!player.isAlive() || player.isCreative() || player.isSpectator()) {
+            return "not playing in survival";
+        }
+        if (player.level().getDifficulty() == Difficulty.PEACEFUL) {
+            return "peaceful";
+        }
+        if (player.getHealth() < player.getMaxHealth() * 0.7F) {
+            return "hurt";
+        }
+        if (!player.onGround() || player.isPassenger() || player.isInWater()) {
+            return "not on the ground";
+        }
+        if (net.minecraft.Util.getMillis() - player.getLastActionTime() > 60_000L) {
+            return "away from the keyboard";
+        }
+        if (GrudgeConfig.NEMESIS_CLAIMS_SAFE.get() && InvasionPlace.claimed(player)) {
+            return "in a claim";
+        }
+        if (Invasions.active(player)) {
+            return "in an invasion";
+        }
+        if (!player.level().getEntitiesOfClass(LivingEntity.class, player.getBoundingBox().inflate(48.0), Grudge::isBoss)
+                .isEmpty()) {
+            return "near a boss";
+        }
+        return null;
+    }
+
+    private static boolean come(Nemesis nemesis, ServerPlayer player) {
+        ServerLevel level = player.serverLevel();
+        if (!(BuiltInRegistries.ENTITY_TYPE.get(nemesis.type).create(level) instanceof Mob mob)
+                || !BuiltInRegistries.ENTITY_TYPE.containsKey(nemesis.type)) {
+            return false;
+        }
+        mob.load(nemesis.body.copy());
+        mob.setUUID(UUID.randomUUID());
+        arm(nemesis, mob, Strength.refresh(player));
+        if (!place(mob, player)) {
+            Grudge.LOG.debug("No way to {} for their nemesis {} ({})", player.getScoreboardName(), nemesis.name, nemesis.type);
+            mob.discard();
+            return false;
+        }
+        mob.getPersistentData().putUUID(TAG, nemesis.player);
+        mob.setCustomName(nemesis.fullName());
+        mob.setCustomNameVisible(true);
+        mob.setPersistenceRequired();
+        mob.setCanPickUpLoot(false);
+        Hunt hunt = new Hunt(nemesis, mob);
+        HUNTS.put(nemesis.player, hunt);
+        if (!level.addFreshEntity(mob)) {
+            Grudge.LOG.debug("{}'s nemesis {} ({}) wasn't let into the world", player.getScoreboardName(), nemesis.name,
+                    nemesis.type);
+            HUNTS.remove(nemesis.player);
+            return false;
+        }
+        mob.setNoAi(true);
+        mob.lookAt(net.minecraft.commands.arguments.EntityAnchorArgument.Anchor.EYES, player.getEyePosition());
+        level.playSound(null, player.blockPosition(), SoundEvents.RAID_HORN.value(), SoundSource.HOSTILE, 32.0F, 0.7F);
+        MutableComponent words = Component.translatable("grudge.nemesis.returns", nemesis.fullName(), roman(nemesis.level));
+        player.sendSystemMessage(words);
+        for (CombatStyle style : CombatStyle.values()) {
+            if (nemesis.knows(style)) {
+                player.sendSystemMessage(Component.translatable("grudge.nemesis.learned." + style.key())
+                        .withStyle(ChatFormatting.GRAY));
+            }
+        }
+        if (nemesis.breaksShields()) {
+            player.sendSystemMessage(Component.translatable("grudge.nemesis.learned.shield").withStyle(ChatFormatting.GRAY));
+        }
+        return true;
+    }
+
+    private static void arm(Nemesis nemesis, Mob mob, double strength) {
+        AttributeInstance health = mob.getAttribute(Attributes.MAX_HEALTH);
+        if (health != null) {
+            for (AttributeModifier modifier : List.copyOf(health.getModifiers())) {
+                health.removeModifier(modifier.id());
+            }
+            double wanted = Math.min(1024.0, StyleMath.health(nemesis.level, strength) * GrudgeConfig.NEMESIS_HEALTH.get());
+            health.addPermanentModifier(new AttributeModifier(MODIFIER, Math.max(0.0, wanted - health.getBaseValue()),
+                    AttributeModifier.Operation.ADD_VALUE));
+        }
+        boolean chases = nemesis.knows(CombatStyle.RANGED) || nemesis.knows(CombatStyle.MAGIC);
+        modify(mob, Attributes.ATTACK_DAMAGE, 0.1 * nemesis.level, AttributeModifier.Operation.ADD_MULTIPLIED_BASE);
+        modify(mob, Attributes.MOVEMENT_SPEED, chases ? 0.35 : 0.15, AttributeModifier.Operation.ADD_MULTIPLIED_BASE);
+        modify(mob, Attributes.KNOCKBACK_RESISTANCE, 0.2 + 0.1 * nemesis.level, AttributeModifier.Operation.ADD_VALUE);
+        AttributeInstance sight = mob.getAttribute(Attributes.FOLLOW_RANGE);
+        if (sight != null) {
+            sight.setBaseValue(Math.max(64.0, sight.getBaseValue()));
+        }
+        mob.setHealth(mob.getMaxHealth());
+    }
+
+    private static void modify(Mob mob, net.minecraft.core.Holder<Attribute> attribute, double amount,
+            AttributeModifier.Operation how) {
+        AttributeInstance instance = mob.getAttribute(attribute);
+        if (instance != null) {
+            instance.addOrReplacePermanentModifier(new AttributeModifier(MODIFIER, amount, how));
+        }
+    }
+
+    /** Puts it 18 to 32 blocks away, on ground from which it can walk to the player. */
+    private static boolean place(Mob mob, ServerPlayer player) {
+        ServerLevel level = player.serverLevel();
+        int paths = 0;
+        for (int attempt = 0; attempt < 24 && paths < 3; attempt++) {
+            double angle = level.random.nextDouble() * Math.PI * 2.0;
+            double distance = 18.0 + level.random.nextDouble() * 14.0;
+            int x = player.getBlockX() + (int) Math.round(Math.cos(angle) * distance);
+            int z = player.getBlockZ() + (int) Math.round(Math.sin(angle) * distance);
+            if (!level.hasChunk(SectionPos.blockToSectionCoord(x), SectionPos.blockToSectionCoord(z))) {
+                continue;
+            }
+            BlockPos pos = floor(level, mob, x, player.getBlockY(), z);
+            if (pos == null) {
+                continue;
+            }
+            mob.moveTo(pos.getX() + 0.5, pos.getY(), pos.getZ() + 0.5, level.random.nextFloat() * 360.0F, 0.0F);
+            mob.setOnGround(true);
+            paths++;
+            Path path = mob.getNavigation().createPath(player, 1);
+            if (Hunt.reaches(path, player)) {
+                mob.getNavigation().stop();
+                return true;
+            }
+        }
+        return false;
+    }
+
+    private static BlockPos floor(ServerLevel level, Mob mob, int x, int y, int z) {
+        for (int step = 0; step <= 20; step++) {
+            BlockPos pos = new BlockPos(x, y + (step % 2 == 0 ? step / 2 : -(step + 1) / 2), z);
+            BlockPos below = pos.below();
+            if (level.getBlockState(below).isFaceSturdy(level, below, Direction.UP) && level.getFluidState(pos).isEmpty()
+                    && level.noCollision(mob.getType().getSpawnAABB(x + 0.5, pos.getY(), z + 0.5))) {
+                return pos;
+            }
+        }
+        return null;
+    }
+
+    // ---- for the command and the tests
+
+    public static Component describe(ServerPlayer player) {
+        Nemesis nemesis = NemesisData.get(player.server).nemeses.get(player.getUUID());
+        double[] damage = StyleMemory.damage(player);
+        StringBuilder style = new StringBuilder();
+        for (CombatStyle each : CombatStyle.values()) {
+            style.append(style.isEmpty() ? "" : ", ").append(each.key()).append(' ').append(Math.round(damage[each.ordinal()]));
+        }
+        MutableComponent text = Component.translatable("grudge.command.style", player.getDisplayName(), style.toString());
+        if (nemesis == null) {
+            return text.append("\n").append(Component.translatable("grudge.command.no_nemesis"));
+        }
+        long minutes = Math.max(0L, (nemesis.returns - played(player)) / 1200L);
+        String reason = notNow(player);
+        return text.append("\n").append(Component.translatable("grudge.command.nemesis", nemesis.fullName(),
+                nemesis.type.toString(), roman(nemesis.level), HUNTS.containsKey(player.getUUID()) ? "here"
+                        : "back in " + minutes + " min" + (reason == null ? "" : " (now: " + reason + ")")));
+    }
+
+    /** Sends the player's nemesis now if it can reach them. */
+    public static boolean send(ServerPlayer player) {
+        Nemesis nemesis = NemesisData.get(player.server).nemeses.get(player.getUUID());
+        return nemesis != null && !HUNTS.containsKey(player.getUUID()) && come(nemesis, player);
+    }
+
+    public static boolean forget(ServerPlayer player) {
+        Hunt hunt = HUNTS.remove(player.getUUID());
+        if (hunt != null) {
+            hunt.end(true);
+        }
+        NemesisData data = NemesisData.get(player.server);
+        boolean had = data.nemeses.remove(player.getUUID()) != null;
+        data.restUntil.remove(player.getUUID());
+        StyleMemory.clear(player);
+        data.setDirty();
+        return had;
+    }
+}

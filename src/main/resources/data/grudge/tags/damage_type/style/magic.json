@@ -1,0 +1,97 @@
+{
+  "values": [
+    "#neoforge:is_magic",
+    {
+      "id": "ars_nouveau:spell",
+      "required": false
+    },
+    {
+      "id": "ars_nouveau:crush",
+      "required": false
+    },
+    {
+      "id": "ars_nouveau:flare",
+      "required": false
+    },
+    {
+      "id": "ars_nouveau:frost",
+      "required": false
+    },
+    {
+      "id": "ars_nouveau:windshear",
+      "required": false
+    },
+    {
+      "id": "ars_elemental:beheading",
+      "required": false
+    },
+    {
+      "id": "ars_elemental:cavitation",
+      "required": false
+    },
+    {
+      "id": "ars_elemental:hellfire",
+      "required": false
+    },
+    {
+      "id": "ars_elemental:poison",
+      "required": false
+    },
+    {
+      "id": "ars_elemental:spark",
+      "required": false
+    },
+    {
+      "id": "ars_elemental:water_jet",
+      "required": false
+    },
+    {
+      "id": "astralsorcery:stellar",
+      "required": false
+    },
+    {
+      "id": "botania:relic_damage",
+      "required": false
+    },
+    {
+      "id": "botania:key_explosion",
+      "required": false
+    },
+    {
+      "id": "create_shimmer:shimmer_magic",
+      "required": false
+    },
+    {
+      "id": "thaumaturge:eldritch_spell",
+      "required": false
+    },
+    {
+      "id": "thaumaturge:focus_fire",
+      "required": false
+    },
+    {
+      "id": "thaumaturge:focus_frost",
+      "required": false
+    },
+    {
+      "id": "twilightforest:twilight_scepter",
+      "required": false
+    },
+    {
+      "id": "twilightforest:lifedrain",
+      "required": false
+    },
+    {
+      "id": "cataclysm:lightning",
+      "required": false
+    },
+    {
+      "id": "cataclysm:storm_bringer",
+      "required": false
+    },
+    {
+      "id": "reliquified_twilight_forest:infectious_bloom",
+      "required": false
+    }
+  ]
+}

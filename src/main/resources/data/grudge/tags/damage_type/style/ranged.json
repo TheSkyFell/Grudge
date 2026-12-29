@@ -1,0 +1,93 @@
+{
+  "values": [
+    "#minecraft:is_projectile",
+    {
+      "id": "tacz:bullet",
+      "required": false
+    },
+    {
+      "id": "tacz:bullet_ignore_armor",
+      "required": false
+    },
+    {
+      "id": "tacz:bullet_void",
+      "required": false
+    },
+    {
+      "id": "tacz:bullet_void_ignore_armor",
+      "required": false
+    },
+    {
+      "id": "ae2:matter_cannon",
+      "required": false
+    },
+    {
+      "id": "create:potato_cannon",
+      "required": false
+    },
+    {
+      "id": "createbigcannons:machine_gun_fire",
+      "required": false
+    },
+    {
+      "id": "createbigcannons:cannon_projectile",
+      "required": false
+    },
+    {
+      "id": "createbigcannons:big_cannon_projectile",
+      "required": false
+    },
+    {
+      "id": "createbigcannons:grapeshot",
+      "required": false
+    },
+    {
+      "id": "createbigcannons:shrapnel",
+      "required": false
+    },
+    {
+      "id": "createbigcannons:flak",
+      "required": false
+    },
+    {
+      "id": "supplementaries:slingshot",
+      "required": false
+    },
+    {
+      "id": "supplementaries:player_cannonball",
+      "required": false
+    },
+    {
+      "id": "cataclysm:laser",
+      "required": false
+    },
+    {
+      "id": "cataclysm:deathlaser",
+      "required": false
+    },
+    {
+      "id": "quark:pickarang",
+      "required": false
+    },
+    {
+      "id": "twilightforest:thrown_axe",
+      "required": false
+    },
+    {
+      "id": "twilightforest:thrown_pickaxe",
+      "required": false
+    },
+    {
+      "id": "twilightforest:thrown_block",
+      "required": false
+    },
+    {
+      "id": "undergarden:depthrock_pebble",
+      "required": false
+    },
+    {
+      "id": "undergarden:goo_ball",
+      "required": false
+    }
+  ]
+}
