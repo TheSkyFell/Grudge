@@ -6,6 +6,6 @@ Monsters that keep up with each player. NeoForge 1.21.1.
 - **Invasions.** Waves from data files (`data/<ns>/grudge/invasions/*.json`), started by drinking an item (`data/<ns>/grudge/invasion_drinks/*.json`) or by command, with a storm only the players nearby see.
 - **Nemesis.** A monster that kills you comes back for you later, with an answer to the way you fight, until you beat it.
 
-Settings: `serverconfig/grudge-server.toml`. Commands: `/grudge strength`, `/grudge invasion`, `/grudge nemesis`.
+Settings: `config/grudge-server.toml`. Commands: `/grudge strength`, `/grudge invasion`, `/grudge nemesis`.
 
 Based on [Adaptive Nemesis](https://github.com/LOVE-U987/Adaptive-Nemesis) by U_Love (MIT). See LICENSE.
