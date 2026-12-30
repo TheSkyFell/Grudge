@@ -23,6 +23,8 @@ final class Nemesis {
             "Yrsa", "Dreth", "Kolvar", "Rotgar", "Ishka", "Hesk", "Varn", "Odrun", "Zhul", "Maggath", "Terrek", "Sulva",
             "Bruun", "Kethra", "Gorlin", "Wrex", "Ashkal", "Dorrik", "Fenn", "Ragna", "Ivok"};
 
+    static final int MOST_SPELLS = 2;
+
     enum Ending {
         WON, PLAYER_FLED, COULD_NOT_REACH, TAUNTED, OTHER
     }
@@ -38,6 +40,12 @@ final class Nemesis {
     boolean shield;
     boolean jumps;
     boolean runs;
+    Turns turns = new Turns(new int[0]);
+    /** Ticks after it starts on a spell at which its player usually jumps aside, and the share of health at which they eat. 0: it can't tell. */
+    double dodgesAt;
+    double eatsAt;
+    /** Spells it has taken from its player, the best first. See {@link Spells}. */
+    final List<String> spells = new ArrayList<>();
     /** How often it has killed its player, and how often they got away from it. */
     int kills = 1;
     int escapes;
@@ -72,6 +80,9 @@ final class Nemesis {
         shield = StyleMemory.hidesBehindShield(player);
         jumps = StyleMemory.jumpsAtThem(player);
         runs = StyleMemory.hitsAndRuns(player);
+        turns = StyleMemory.turns(player);
+        dodgesAt = StyleMemory.dodgesAt(player);
+        eatsAt = StyleMemory.eatsAt(player);
     }
 
     boolean knows(CombatStyle style) {
@@ -94,6 +105,37 @@ final class Nemesis {
 
     boolean chasesRunners() {
         return runs && level >= 2;
+    }
+
+    /** Seeing what comes takes some experience. */
+    boolean predicts() {
+        return level >= GrudgeConfig.NEMESIS_PREDICTS_FROM.get();
+    }
+
+    boolean knowsTurns() {
+        return predicts() && turns.turns();
+    }
+
+    /** What part of its player's speed it aims ahead by, for a shot that takes this long. */
+    double leads(double ticks, int sinceTurn) {
+        if (level < GrudgeConfig.NEMESIS_LEADS_FROM.get()) {
+            return 0.0;
+        }
+        return Foresight.skill(level) * (predicts() ? turns.bet(sinceTurn, ticks) : 1.0);
+    }
+
+    /** Takes over the spells it was hit with, most often first; what it had before comes after them. */
+    void take(List<String> newest) {
+        List<String> all = new ArrayList<>(newest);
+        all.addAll(spells);
+        spells.clear();
+        List<String> kinds = new ArrayList<>();
+        for (String spell : all) {
+            if (spells.size() < MOST_SPELLS && !kinds.contains(SpellText.kind(spell))) {
+                kinds.add(SpellText.kind(spell));
+                spells.add(spell);
+            }
+        }
     }
 
     void mark(Scar scar) {
@@ -125,6 +167,12 @@ final class Nemesis {
         tag.putBoolean("shield", shield);
         tag.putBoolean("jumps", jumps);
         tag.putBoolean("runs", runs);
+        tag.putIntArray("turns", turns.seen);
+        tag.putDouble("dodges_at", dodgesAt);
+        tag.putDouble("eats_at", eatsAt);
+        ListTag taken = new ListTag();
+        spells.forEach(spell -> taken.add(StringTag.valueOf(spell)));
+        tag.put("spells", taken);
         tag.putInt("kills", kills);
         tag.putInt("escapes", escapes);
         tag.putString("ending", ending.name());
@@ -145,6 +193,10 @@ final class Nemesis {
         nemesis.shield = tag.getBoolean("shield");
         nemesis.jumps = tag.getBoolean("jumps");
         nemesis.runs = tag.getBoolean("runs");
+        nemesis.turns = new Turns(tag.getIntArray("turns"));
+        nemesis.dodgesAt = tag.getDouble("dodges_at");
+        nemesis.eatsAt = tag.getDouble("eats_at");
+        tag.getList("spells", Tag.TAG_STRING).forEach(spell -> nemesis.spells.add(spell.getAsString()));
         nemesis.kills = Math.max(1, tag.getInt("kills"));
         nemesis.escapes = tag.getInt("escapes");
         for (Ending ending : Ending.values()) {

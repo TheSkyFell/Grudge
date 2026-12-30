@@ -54,6 +54,11 @@ public final class GrudgeConfig {
     public static final ModConfigSpec.IntValue NEMESIS_MOVES_FROM;
     public static final ModConfigSpec.IntValue NEMESIS_ROLL_SECONDS;
     public static final ModConfigSpec.IntValue NEMESIS_CLIMBS;
+    public static final ModConfigSpec.IntValue NEMESIS_LEADS_FROM;
+    public static final ModConfigSpec.IntValue NEMESIS_PREDICTS_FROM;
+    public static final ModConfigSpec.IntValue NEMESIS_SPELLS_FROM;
+    public static final ModConfigSpec.IntValue NEMESIS_SPELL_SECONDS;
+    public static final ModConfigSpec.ConfigValue<java.util.List<? extends String>> NEMESIS_SPELLS;
     private static final ModConfigSpec SPEC;
 
     static {
@@ -144,6 +149,21 @@ public final class GrudgeConfig {
         NEMESIS_ROLL_SECONDS = b.comment("Seconds between two of its rolls. It can't roll while it swings.")
                 .defineInRange("roll_seconds", 5, 1, 600);
         NEMESIS_CLIMBS = b.comment("How many blocks up it can climb.").defineInRange("climbs", 5, 1, 32);
+        NEMESIS_LEADS_FROM = b.comment("From this level it aims arrows and spells at where its player is going. 6: never.")
+                .defineInRange("aims_ahead_from_level", 2, 1, 6);
+        NEMESIS_PREDICTS_FROM = b.comment("From this level it goes by what its player usually does: how often they turn, when they jump aside from a spell,",
+                "how badly hurt they are when they stop to eat. 6: never.").defineInRange("predicts_from_level", 3, 1, 6);
+        NEMESIS_SPELLS_FROM = b.comment("With Ars Nouveau: from this level it casts one spell of its own kind and one it was hit with by its player, and from",
+                "the next level two of those. Only those with arms. 6: never.").defineInRange("spells_from_level", 3, 1, 6);
+        NEMESIS_SPELL_SECONDS = b.comment("Seconds between two of its spells. Hitting it while it casts breaks the spell.")
+                .defineInRange("spell_seconds", 8, 1, 600);
+        NEMESIS_SPELLS = b.comment("The effects it may use. It leaves the rest out of a player's spell. It never does anything to blocks.")
+                .defineListAllowEmpty("spells", java.util.List.of("ars_nouveau:glyph_harm", "ars_nouveau:glyph_ignite",
+                        "ars_nouveau:glyph_freeze", "ars_nouveau:glyph_cold_snap", "ars_nouveau:glyph_snare",
+                        "ars_nouveau:glyph_wind_shear", "ars_nouveau:glyph_launch", "ars_nouveau:glyph_gust",
+                        "ars_nouveau:glyph_pull", "ars_nouveau:glyph_wither", "ars_nouveau:glyph_hex",
+                        "ars_nouveau:glyph_fangs", "ars_nouveau:glyph_gravity"), () -> "ars_nouveau:glyph_harm",
+                        glyph -> glyph instanceof String text && net.minecraft.resources.ResourceLocation.tryParse(text) != null);
         SPEC = b.pop().build();
     }
 

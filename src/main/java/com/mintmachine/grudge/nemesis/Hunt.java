@@ -80,6 +80,18 @@ final class Hunt {
     /** Null below the top. */
     private final Moves moves;
     private boolean spokeOfMoves;
+    /** Null for one that casts no spells. */
+    private final Casting casting;
+    /** Damage the spell it cast last may still do. */
+    private double spellDamage;
+    /** What its player has hit it with this time, and how often. */
+    private final java.util.Map<String, Integer> seenSpells = new java.util.LinkedHashMap<>();
+    private boolean spokeOfSpell;
+    private boolean spokeOfTheft;
+    private boolean spokeOfDodge;
+    private boolean spokeOfMeal;
+    private int nextPress = 40;
+    private boolean sawMeal;
 
     /** @param strength of its player, for what it carries */
     Hunt(Nemesis nemesis, Mob mob, double strength, boolean spares) {
@@ -88,6 +100,7 @@ final class Hunt {
         this.spares = spares;
         weapons = Weapons.of(mob, nemesis, strength);
         moves = Moves.has(nemesis, mob) ? new Moves(mob) : null;
+        casting = Casting.of(nemesis, mob);
         bar = new ServerBossEvent(nemesis.fullName(), BossEvent.BossBarColor.PURPLE, BossEvent.BossBarOverlay.PROGRESS);
     }
 
@@ -99,6 +112,9 @@ final class Hunt {
         Scar scar = Scar.of(source, style);
         if (scar != null) {
             wounds[scar.ordinal()] += amount;
+        }
+        if (casting != null && style != null && style != CombatStyle.PETS) {
+            casting.broken();
         }
         if (style == CombatStyle.MELEE) {
             crowded++;
@@ -120,11 +136,57 @@ final class Hunt {
 
     /** Gets out of the way of what's about to hit it. */
     boolean dodges(DamageSource source, ServerPlayer player) {
-        if (moves == null || ticks <= STANDS || !moves.dodges(source)) {
+        if (moves == null || ticks <= STANDS || casting != null && casting.busy() || !moves.dodges(source)) {
             return false;
         }
         speakOfMoves(player);
         return true;
+    }
+
+    /** What gets through of a spell of its own: each may do as much as a good blow, however many hits it's made of. */
+    double spellDamage(double amount) {
+        double through = Math.min(amount, spellDamage);
+        spellDamage -= through;
+        return through;
+    }
+
+    void spellLanded(ServerPlayer player) {
+        hitsLanded++;
+        if (!spokeOfSpell && casting != null && casting.isStolen()) {
+            spokeOfSpell = true;
+            Talk.say(nemesis, player, Talk.SPELL);
+        }
+    }
+
+    /** @param spell the part of it that a nemesis may use; empty for none */
+    void hitBySpell(String spell, ServerPlayer player) {
+        if (spell.isEmpty()) {
+            return;
+        }
+        seenSpells.merge(spell, 1, Integer::sum);
+        if (!spokeOfTheft && casting != null && nemesis.spells.stream().noneMatch(known -> SpellText.kind(known).equals(SpellText.kind(spell)))) {
+            spokeOfTheft = true;
+            Talk.say(nemesis, player, Talk.THEFT);
+        }
+    }
+
+    /** The spells it was hit with, most often first. */
+    List<String> seenSpells() {
+        List<String> seen = new ArrayList<>(seenSpells.keySet());
+        seen.sort(java.util.Comparator.comparing(seenSpells::get, java.util.Comparator.reverseOrder()));
+        return seen;
+    }
+
+    /** Aims something it has just shot at where its player will be. */
+    void aim(net.minecraft.world.entity.projectile.Projectile shot, ServerPlayer player) {
+        Vec3 flight = shot.getDeltaMovement();
+        Vec3 walks = Tracks.velocity(player);
+        double speed = flight.length();
+        if (speed < 0.1 || walks == Vec3.ZERO || player.level() != mob.level()) {
+            return;
+        }
+        double ticks = Foresight.flight(player.getX() - shot.getX(), player.getZ() - shot.getZ(), walks.x, walks.z, speed);
+        shot.setDeltaMovement(flight.add(walks.scale(nemesis.leads(ticks, Tracks.sinceTurn(player)))));
     }
 
     private void speakOfMoves(ServerPlayer player) {
@@ -277,6 +339,20 @@ final class Hunt {
         if (ticks % 20 == 0) {
             everySecond(player);
         }
+        if (casting != null) {
+            boolean free = (moves == null || !moves.busy()) && leapIn == 0 && shoveIn == 0 && inTheAir < 0 && mob.onGround()
+                    && !Swings.isSwinging(mob);
+            if (casting.tick(player, free)) {
+                spellDamage = 5.0 + nemesis.level;
+                if (casting.pretended() && !spokeOfDodge) {
+                    spokeOfDodge = true;
+                    Talk.say(nemesis, player, Talk.DODGE);
+                }
+            }
+            if (casting.busy()) {
+                return false;
+            }
+        }
         if (moves != null) {
             if (moves.tick(player, cannotReach >= CLIMBS && !InvasionPlace.claimed(player))) {
                 speakOfMoves(player);
@@ -305,6 +381,9 @@ final class Hunt {
                 warn(ParticleTypes.CRIT);
             }
         }
+        if (nemesis.predicts() && nemesis.eatsAt > 0.0) {
+            watchForMeals(player, distance);
+        }
         if (inTheAir >= 0 && ++inTheAir > 3 && mob.onGround()) {
             // or it would walk back to where its old path went on
             inTheAir = -1;
@@ -330,6 +409,29 @@ final class Hunt {
             nextRoar = 100;
         }
         return false;
+    }
+
+    /** It knows how badly hurt they are when they stop to eat: it's on them just before, and jumps in when they do. */
+    private void watchForMeals(ServerPlayer player, double distance) {
+        nextPress--;
+        boolean eats = player.isUsingItem() && Tracks.isMeal(player.getUseItem().getUseAnimation());
+        // nobody sees it at once
+        boolean caught = eats && !sawMeal && player.getTicksUsingItem() >= 8;
+        sawMeal = eats && (sawMeal || caught);
+        if (!caught && (nextPress > 0 || player.getHealth() > player.getMaxHealth() * (nemesis.eatsAt + 0.05))) {
+            return;
+        }
+        nextPress = 300;
+        mob.addEffect(new MobEffectInstance(MobEffects.MOVEMENT_SPEED, 60, 1, false, false));
+        if (caught && leapIn == 0 && mob.onGround() && distance > 4.5 && distance < 16.0) {
+            leapIn = 8;
+            nextLeap = 80;
+            warn(ParticleTypes.CRIT);
+        }
+        if (caught && !spokeOfMeal) {
+            spokeOfMeal = true;
+            Talk.say(nemesis, player, Talk.MEAL);
+        }
     }
 
     private void everySecond(ServerPlayer player) {

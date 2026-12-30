@@ -93,6 +93,18 @@ public final class NemesisSystem {
         NeoForge.EVENT_BUS.addListener(EventPriority.LOWEST, NemesisSystem::onDeath);
         NeoForge.EVENT_BUS.addListener(NemesisSystem::onTick);
         NeoForge.EVENT_BUS.addListener(NemesisSystem::onIncoming);
+        // its fangs bite a moment after the spell, straight through armor: the spell's limit holds for them too
+        NeoForge.EVENT_BUS.addListener(EventPriority.LOWEST, (LivingIncomingDamageEvent event) -> {
+            if (event.getSource().getDirectEntity() instanceof net.minecraft.world.entity.projectile.EvokerFangs fangs
+                    && fangs.getOwner() != null && hunt(fangs.getOwner()) instanceof Hunt hunt) {
+                double bite = event.getEntity() instanceof ServerPlayer ? hunt.spellDamage(event.getAmount()) : 0.0;
+                if (bite > 0.0) {
+                    event.setAmount((float) bite);
+                } else {
+                    event.setCanceled(true);
+                }
+            }
+        });
         NeoForge.EVENT_BUS.addListener(NemesisSystem::onDamage);
         NeoForge.EVENT_BUS.addListener(NemesisSystem::onBlock);
         NeoForge.EVENT_BUS.addListener(EventPriority.LOWEST, (CriticalHitEvent event) -> {
@@ -106,10 +118,18 @@ public final class NemesisSystem {
             }
         });
         Habits.register();
+        Tracks.register();
+        Spells.register();
         NeoForge.EVENT_BUS.addListener((EntityJoinLevelEvent event) -> {
             // a copy, or one left behind by a restart: the real one is kept with the world, not as a mob
             if (!event.getLevel().isClientSide() && isNemesis(event.getEntity()) && !isHunting(event.getEntity())) {
                 event.setCanceled(true);
+            }
+            if (!event.getLevel().isClientSide() && !event.loadedFromDisk()
+                    && event.getEntity() instanceof net.minecraft.world.entity.projectile.Projectile shot
+                    && shot.getOwner() instanceof Mob mob && hunt(mob) instanceof Hunt hunt
+                    && mob.level().getPlayerByUUID(hunt.nemesis.player) instanceof ServerPlayer player) {
+                hunt.aim(shot, player);
             }
         });
         NeoForge.EVENT_BUS.addListener((EntityLeaveLevelEvent event) -> {
@@ -152,7 +172,7 @@ public final class NemesisSystem {
         return hunt != null && hunt.mob == entity;
     }
 
-    private static Hunt hunt(Entity entity) {
+    static Hunt hunt(Entity entity) {
         return isHunting(entity) ? HUNTS.get(player(entity)) : null;
     }
 
@@ -170,6 +190,7 @@ public final class NemesisSystem {
         if (target instanceof ServerPlayer player) {
             if (event.getSource().getEntity() instanceof Enemy) {
                 StyleMemory.hit(player, false);
+                Tracks.fighting(player);
                 Hunt hunt = hunt(event.getSource().getEntity());
                 if (hunt != null) {
                     hunt.hitsLanded++;
@@ -184,6 +205,7 @@ public final class NemesisSystem {
         ServerPlayer player = style == null ? null : FightMemory.attacker(event.getSource().getEntity());
         if (player != null) {
             StyleMemory.add(player, style, Math.min(event.getNewDamage(), target.getMaxHealth()));
+            Tracks.fighting(player);
             Hunt hunt = hunt(target);
             if (hunt != null && player.getUUID().equals(hunt.nemesis.player)) {
                 hunt.hurt(event.getSource(), style, event.getNewDamage(), player);
@@ -267,7 +289,9 @@ public final class NemesisSystem {
         }
         Hunt hunt = HUNTS.get(player.getUUID());
         if (hunt != null) {
-            if (event.getSource().getEntity() == hunt.mob) {
+            // the fire or the fall it brought them counts too
+            if (event.getSource().getEntity() == hunt.mob
+                    || event.getSource().getEntity() == null && player.getKillCredit() == hunt.mob) {
                 won(hunt, player);
             } else {
                 leave(hunt, player, true);
@@ -341,6 +365,7 @@ public final class NemesisSystem {
         nemesis.ending = Nemesis.Ending.WON;
         nemesis.mark(hunt.scar());
         nemesis.learn(player);
+        nemesis.take(hunt.seenSpells());
         nemesis.returns = nextVisit(player, 1.0);
         HUNTS.remove(player.getUUID());
         hunt.end(true);
@@ -355,6 +380,7 @@ public final class NemesisSystem {
         if (player != null) {
             Nemesis nemesis = hunt.nemesis;
             nemesis.learn(player);
+            nemesis.take(hunt.seenSpells());
             nemesis.ending = hunt.ending();
             nemesis.returns = nemesis.ending == Nemesis.Ending.COULD_NOT_REACH
                     ? played(player) + GrudgeConfig.NEMESIS_SHUT_OUT_MINUTES.get() * 1200L
@@ -506,6 +532,11 @@ public final class NemesisSystem {
             player.sendSystemMessage(Component.translatable("grudge.page.knows",
                     ComponentUtils.formatList(knows, Component.literal(", "))).withStyle(ChatFormatting.GRAY));
         }
+        List<Component> casts = Spells.of(nemesis, mob).stream().map(Spells::name).toList();
+        if (!casts.isEmpty()) {
+            player.sendSystemMessage(Component.translatable("grudge.page.casts",
+                    ComponentUtils.formatList(casts, Component.literal(", "))).withStyle(ChatFormatting.GRAY));
+        }
         return true;
     }
 
@@ -598,6 +629,10 @@ public final class NemesisSystem {
             List<Component> knows = knows(nemesis);
             line(page, knows.isEmpty() ? Component.translatable("grudge.page.knows_nothing")
                     : Component.translatable("grudge.page.knows", ComponentUtils.formatList(knows, Component.literal(", "))));
+            if (!nemesis.spells.isEmpty()) {
+                line(page, Component.translatable("grudge.page.stole", ComponentUtils.formatList(
+                        nemesis.spells.stream().map(Spells::name).toList(), Component.literal(", "))));
+            }
             if (nemesis.level >= GrudgeConfig.NEMESIS_MOVES_FROM.get()) {
                 line(page, Component.translatable("grudge.page.moves"));
             }
@@ -653,6 +688,15 @@ public final class NemesisSystem {
         if (nemesis.chasesRunners()) {
             knows.add(Component.translatable("grudge.page.knows.runs"));
         }
+        if (nemesis.knowsTurns()) {
+            knows.add(Component.translatable("grudge.page.knows.turns"));
+        }
+        if (nemesis.predicts() && nemesis.dodgesAt > 0.0) {
+            knows.add(Component.translatable("grudge.page.knows.dodges"));
+        }
+        if (nemesis.predicts() && nemesis.eatsAt > 0.0) {
+            knows.add(Component.translatable("grudge.page.knows.meals"));
+        }
         return knows;
     }
 
@@ -671,6 +715,9 @@ public final class NemesisSystem {
         if (nemesis == null) {
             return text.append("\n").append(Component.translatable("grudge.command.no_nemesis"));
         }
+        text.append(String.format(java.util.Locale.ROOT, "\nturns %s (it: %s), jumps aside at %.0f (it: %.0f), eats at %.0f%% (it: %.0f%%), spells %s",
+                StyleMemory.turns(player).turns(), nemesis.turns.turns(), StyleMemory.dodgesAt(player), nemesis.dodgesAt,
+                StyleMemory.eatsAt(player) * 100.0, nemesis.eatsAt * 100.0, nemesis.spells));
         long minutes = Math.max(0L, (nemesis.returns - played(player)) / 1200L);
         String reason = notNow(player);
         return text.append("\n").append(Component.translatable("grudge.command.nemesis", nemesis.fullName(),

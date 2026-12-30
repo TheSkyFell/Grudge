@@ -61,6 +61,55 @@ final class StyleMemory {
         return often(player, "again", "ran", 0.3);
     }
 
+    /** How much of a straight line they kept to, 10 and 20 ticks on. */
+    static void turned(ServerPlayer player, int sinceTurn, double near, double far) {
+        CompoundTag memory = memory(player);
+        Turns turns = new Turns(memory.getIntArray("turns"));
+        turns.add(sinceTurn, false, near);
+        turns.add(sinceTurn, true, far);
+        memory.putIntArray("turns", turns.seen);
+        save(player, memory);
+    }
+
+    static Turns turns(ServerPlayer player) {
+        return new Turns(memory(player).getIntArray("turns"));
+    }
+
+    /** @param tick after a spell was begun on them, at which they jumped aside; below 0: they didn't */
+    static void dodged(ServerPlayer player, int tick) {
+        CompoundTag memory = memory(player);
+        double count = memory.getDouble("spells");
+        memory.putDouble("dodged", Foresight.average(memory.getDouble("dodged"), count, tick < 0 ? 0.0 : 1.0, 0.15));
+        memory.putDouble("spells", Math.min(1000.0, count + 1.0));
+        if (tick >= 0) {
+            double dodges = memory.getDouble("dodges");
+            memory.putDouble("dodges_at", Foresight.average(memory.getDouble("dodges_at"), dodges, tick, 0.2));
+            memory.putDouble("dodges", Math.min(1000.0, dodges + 1.0));
+        }
+        save(player, memory);
+    }
+
+    /** When they usually jump aside, or 0 when they mostly don't, or it's too early to say. */
+    static double dodgesAt(ServerPlayer player) {
+        CompoundTag memory = memory(player);
+        return memory.getDouble("spells") >= Foresight.ENOUGH_DODGES && memory.getDouble("dodged") > 0.5
+                ? memory.getDouble("dodges_at") : 0.0;
+    }
+
+    /** They ate or drank in a fight. @param health the share they had left */
+    static void ate(ServerPlayer player, double health) {
+        CompoundTag memory = memory(player);
+        double count = memory.getDouble("meals");
+        memory.putDouble("eats_at", Foresight.average(memory.getDouble("eats_at"), count, health, 0.15));
+        memory.putDouble("meals", Math.min(1000.0, count + 1.0));
+        save(player, memory);
+    }
+
+    static double eatsAt(ServerPlayer player) {
+        CompoundTag memory = memory(player);
+        return memory.getDouble("meals") >= Foresight.ENOUGH_MEALS ? memory.getDouble("eats_at") : 0.0;
+    }
+
     private static void count(ServerPlayer player, String all, String some, boolean one) {
         CompoundTag memory = memory(player);
         double part = memory.getDouble(some) + (one ? 1.0 : 0.0);
