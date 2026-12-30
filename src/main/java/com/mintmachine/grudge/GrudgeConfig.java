@@ -51,6 +51,9 @@ public final class GrudgeConfig {
     public static final ModConfigSpec.BooleanValue NEMESIS_CLAIMS_SAFE;
     public static final ModConfigSpec.DoubleValue NEMESIS_FAIR_ARMOR;
     public static final ModConfigSpec.DoubleValue NEMESIS_FAIR_DAMAGE;
+    public static final ModConfigSpec.IntValue NEMESIS_MOVES_FROM;
+    public static final ModConfigSpec.IntValue NEMESIS_ROLL_SECONDS;
+    public static final ModConfigSpec.IntValue NEMESIS_CLIMBS;
     private static final ModConfigSpec SPEC;
 
     static {
@@ -136,6 +139,11 @@ public final class GrudgeConfig {
                 "a diamond set. 0: any armor will do.").defineInRange("fair_armor", 18.0, 0.0, 1024.0);
         NEMESIS_FAIR_DAMAGE = b.comment("The same for the damage a second of their best weapon, or what their fights have shown. A diamond sword does 11.",
                 "0: any weapon will do.").defineInRange("fair_damage", 10.0, 0.0, 1024.0);
+        NEMESIS_MOVES_FROM = b.comment("From this level it dodges blows and shots with a roll, and climbs up walls. Only those with arms and legs. 6: never.")
+                .defineInRange("moves_from_level", 5, 1, 6);
+        NEMESIS_ROLL_SECONDS = b.comment("Seconds between two of its rolls. It can't roll while it swings.")
+                .defineInRange("roll_seconds", 5, 1, 600);
+        NEMESIS_CLIMBS = b.comment("How many blocks up it can climb.").defineInRange("climbs", 5, 1, 32);
         SPEC = b.pop().build();
     }
 

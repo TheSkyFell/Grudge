@@ -6,6 +6,9 @@
   "mixins": [
     "MobSunBurnMixin"
   ],
+  "client": [
+    "RollMixin"
+  ],
   "injectors": {
     "defaultRequire": 1
   }

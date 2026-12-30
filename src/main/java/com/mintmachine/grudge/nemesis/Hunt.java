@@ -5,6 +5,7 @@ import java.util.List;
 
 import com.mintmachine.grudge.Grudge;
 import com.mintmachine.grudge.GrudgeConfig;
+import com.mintmachine.grudge.invasion.InvasionPlace;
 
 import net.minecraft.commands.arguments.EntityAnchorArgument;
 import net.minecraft.core.BlockPos;
@@ -37,6 +38,8 @@ final class Hunt {
     private static final int LOST_SIGHT = 200;
     /** After this long without a way to its player it takes out a bow. */
     private static final int DRAWS_BOW = 60;
+    /** It tries to climb sooner than that. */
+    private static final int CLIMBS = 20;
     /** It stands there first, so that its player can get ready. */
     private static final int STANDS = 60;
 
@@ -74,6 +77,9 @@ final class Hunt {
 
     /** Their gear isn't up to it: it only talks, until they start the fight. */
     private boolean spares;
+    /** Null below the top. */
+    private final Moves moves;
+    private boolean spokeOfMoves;
 
     /** @param strength of its player, for what it carries */
     Hunt(Nemesis nemesis, Mob mob, double strength, boolean spares) {
@@ -81,6 +87,7 @@ final class Hunt {
         this.mob = mob;
         this.spares = spares;
         weapons = Weapons.of(mob, nemesis, strength);
+        moves = Moves.has(nemesis, mob) ? new Moves(mob) : null;
         bar = new ServerBossEvent(nemesis.fullName(), BossEvent.BossBarColor.PURPLE, BossEvent.BossBarOverlay.PROGRESS);
     }
 
@@ -108,6 +115,22 @@ final class Hunt {
         if (!spokeOfDeath && mob.isAlive() && mob.getHealth() < 0.3F * mob.getMaxHealth()) {
             spokeOfDeath = true;
             Talk.say(nemesis, player, Talk.NEARLY_DEAD);
+        }
+    }
+
+    /** Gets out of the way of what's about to hit it. */
+    boolean dodges(DamageSource source, ServerPlayer player) {
+        if (moves == null || ticks <= STANDS || !moves.dodges(source)) {
+            return false;
+        }
+        speakOfMoves(player);
+        return true;
+    }
+
+    private void speakOfMoves(ServerPlayer player) {
+        if (!spokeOfMoves && player != null) {
+            spokeOfMoves = true;
+            Talk.say(nemesis, player, Talk.MOVES);
         }
     }
 
@@ -253,6 +276,14 @@ final class Hunt {
         }
         if (ticks % 20 == 0) {
             everySecond(player);
+        }
+        if (moves != null) {
+            if (moves.tick(player, cannotReach >= CLIMBS && !InvasionPlace.claimed(player))) {
+                speakOfMoves(player);
+            }
+            if (moves.busy()) {
+                return false;
+            }
         }
         if (weapons != null && weapons.tick(player, cannotReach >= DRAWS_BOW) && !spokeOfBow) {
             spokeOfBow = true;

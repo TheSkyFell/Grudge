@@ -233,6 +233,10 @@ public final class NemesisSystem {
                 return;
             }
             hunt.provoke(player);
+        } else if (event.getAmount() > 0.0F && hunt.dodges(event.getSource(),
+                event.getEntity().level().getPlayerByUUID(hunt.nemesis.player) instanceof ServerPlayer player ? player : null)) {
+            event.setCanceled(true);
+            return;
         }
         CombatStyle style = CombatStyle.of(event.getSource());
         // it has learned to watch its step: falls do nothing, traps and machines half
@@ -594,6 +598,9 @@ public final class NemesisSystem {
             List<Component> knows = knows(nemesis);
             line(page, knows.isEmpty() ? Component.translatable("grudge.page.knows_nothing")
                     : Component.translatable("grudge.page.knows", ComponentUtils.formatList(knows, Component.literal(", "))));
+            if (nemesis.level >= GrudgeConfig.NEMESIS_MOVES_FROM.get()) {
+                line(page, Component.translatable("grudge.page.moves"));
+            }
             List<Component> scars = new ArrayList<>();
             for (Scar scar : Scar.values()) {
                 if ((nemesis.scars & scar.bit()) != 0) {
