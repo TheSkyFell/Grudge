@@ -1,0 +1,23 @@
+{
+  "min_strength": 55,
+  "weapons": [
+    {
+      "item": {
+        "id": "minecraft:diamond_sword"
+      },
+      "weight": 3
+    },
+    {
+      "item": {
+        "id": "minecraft:diamond_axe"
+      },
+      "weight": 1
+    },
+    {
+      "item": {
+        "id": "minecraft:bow"
+      },
+      "bow": true
+    }
+  ]
+}

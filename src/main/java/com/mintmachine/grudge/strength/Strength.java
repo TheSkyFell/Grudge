@@ -8,6 +8,7 @@ import com.mintmachine.grudge.GrudgeConfig;
 
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.entity.ai.attributes.Attributes;
 import net.minecraft.world.phys.Vec3;
 import net.neoforged.neoforge.common.NeoForge;
 import net.neoforged.neoforge.event.entity.player.PlayerEvent;
@@ -69,6 +70,21 @@ public final class Strength {
             }
         }
         return players == 0 ? new Around(0, 0.0, 1.0) : new Around(players, strength / players, skill / players);
+    }
+
+    /** The average strength of the players near a spot, or -1 with nobody there. */
+    public static double near(ServerLevel level, Vec3 center) {
+        Around around = around(level, center, GrudgeConfig.MOB_RANGE.get());
+        return around.players() == 0 ? -1.0 : around.strength();
+    }
+
+    /**
+     * Whether a player has the gear for a real fight: armor and a weapon, or fights that have shown as much. Armor alone or a
+     * weapon alone isn't enough.
+     */
+    public static boolean readyToFight(ServerPlayer player) {
+        return player.getAttributeValue(Attributes.ARMOR) >= GrudgeConfig.NEMESIS_FAIR_ARMOR.get()
+                && PlayerPower.bestDps(player) >= GrudgeConfig.NEMESIS_FAIR_DAMAGE.get();
     }
 
     /** How much harder monsters hit this player. */

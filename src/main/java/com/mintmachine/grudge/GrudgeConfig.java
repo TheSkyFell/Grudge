@@ -31,6 +31,13 @@ public final class GrudgeConfig {
     public static final ModConfigSpec.IntValue CLAIM_DISTANCE;
     public static final ModConfigSpec.IntValue GROUND_PERCENT;
 
+    public static final ModConfigSpec.BooleanValue ARMS;
+    public static final ModConfigSpec.DoubleValue ARMS_LEAST;
+    public static final ModConfigSpec.DoubleValue ARMS_MOST;
+    public static final ModConfigSpec.DoubleValue ARMS_ARCHERS;
+    public static final ModConfigSpec.DoubleValue ARMS_DAMAGE_SHARE;
+    public static final ModConfigSpec.DoubleValue ARMS_DROP;
+
     public static final ModConfigSpec.BooleanValue NEMESIS;
     public static final ModConfigSpec.IntValue NEMESIS_FIRST_MINUTES;
     public static final ModConfigSpec.IntValue NEMESIS_RETURN_MIN;
@@ -42,6 +49,8 @@ public final class GrudgeConfig {
     public static final ModConfigSpec.DoubleValue NEMESIS_RESIST;
     public static final ModConfigSpec.DoubleValue NEMESIS_HEALTH;
     public static final ModConfigSpec.BooleanValue NEMESIS_CLAIMS_SAFE;
+    public static final ModConfigSpec.DoubleValue NEMESIS_FAIR_ARMOR;
+    public static final ModConfigSpec.DoubleValue NEMESIS_FAIR_DAMAGE;
     private static final ModConfigSpec SPEC;
 
     static {
@@ -91,6 +100,16 @@ public final class GrudgeConfig {
         GROUND_PERCENT = b.comment("The drinks only work where at least this much of the area around the player is ground: not water, and",
                 "not more than 16 blocks below the player. Otherwise the mobs sink, or can't reach a flying ship. 0: anywhere.")
                 .defineInRange("ground_percent", 50, 0, 100);
+        b.pop().push("arms");
+        ARMS = b.comment("Zombies, skeletons, piglins and vindicators may spawn with a weapon that fits the strength of the players near",
+                "them. Which ones: data files, grudge/arms. Not those from monster spawners.").define("enabled", true);
+        ARMS_LEAST = b.comment("The share of them that gets one near players with no gear.").defineInRange("share_least", 0.05, 0.0, 1.0);
+        ARMS_MOST = b.comment("And near players of strength 80 and up.").defineInRange("share_most", 0.3, 0.0, 1.0);
+        ARMS_ARCHERS = b.comment("How many of the armed zombies get a bow.").defineInRange("zombie_archers", 0.2, 0.0, 1.0);
+        ARMS_DAMAGE_SHARE = b.comment("How much of a weapon's damage a monster or a nemesis gets out of it. Their hits grow with the player's strength",
+                "on top of that.").defineInRange("weapon_damage_share", 0.5, 0.0, 1.0);
+        ARMS_DROP = b.comment("The chance that a monster killed by a player drops the weapon it got, worn. Invaders never do.")
+                .defineInRange("drop_chance", 0.02, 0.0, 1.0);
         b.pop().push("nemesis");
         NEMESIS = b.comment("A monster that kills a player becomes their nemesis: it leaves, comes back for them, and has learned how they",
                 "fight. Each player has at most one.").define("enabled", true);
@@ -113,6 +132,10 @@ public final class GrudgeConfig {
         NEMESIS_HEALTH = b.comment("Its health is multiplied by this.").defineInRange("health", 1.0, 0.1, 10.0);
         NEMESIS_CLAIMS_SAFE = b.comment("It doesn't come while its player is in a claim, their own included (Open Parties and Claims).")
                 .define("claims_are_safe", true);
+        NEMESIS_FAIR_ARMOR = b.comment("It only taunts a player with less armor than this, and leaves again, unless they attack it. 18 is most of",
+                "a diamond set. 0: any armor will do.").defineInRange("fair_armor", 18.0, 0.0, 1024.0);
+        NEMESIS_FAIR_DAMAGE = b.comment("The same for the damage a second of their best weapon, or what their fights have shown. A diamond sword does 11.",
+                "0: any weapon will do.").defineInRange("fair_damage", 10.0, 0.0, 1024.0);
         SPEC = b.pop().build();
     }
 

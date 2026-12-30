@@ -6,6 +6,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 
+import com.mintmachine.grudge.arms.Arms;
 import com.mintmachine.grudge.Grudge;
 import com.mintmachine.grudge.GrudgeConfig;
 import com.mintmachine.grudge.invasion.InvasionPlace;
@@ -13,6 +14,11 @@ import com.mintmachine.grudge.invasion.Invasions;
 import com.mintmachine.grudge.strength.FightMemory;
 import com.mintmachine.grudge.strength.Strength;
 
+import net.minecraft.world.item.Items;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.BowItem;
+import net.minecraft.world.entity.monster.AbstractSkeleton;
+import net.minecraft.world.entity.EquipmentSlot;
 import net.minecraft.ChatFormatting;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
@@ -207,12 +213,26 @@ public final class NemesisSystem {
     }
 
     private static void onIncoming(LivingIncomingDamageEvent event) {
+        Hunt from = event.getSource().getEntity() == null ? null : hunt(event.getSource().getEntity());
+        if (from != null && from.spares()) {
+            event.setCanceled(true);
+            return;
+        }
         Hunt hunt = hunt(event.getEntity());
         if (hunt == null) {
             if (LEAVING.containsKey(event.getEntity())) {
                 event.setCanceled(true);
             }
             return;
+        }
+        if (hunt.spares()) {
+            // only its player can start this fight: not their pets or machines, and not a friend
+            if (!(event.getSource().getEntity() instanceof ServerPlayer player) || !player.getUUID().equals(hunt.nemesis.player)
+                    || event.getAmount() <= 0.0F) {
+                event.setCanceled(true);
+                return;
+            }
+            hunt.provoke(player);
         }
         CombatStyle style = CombatStyle.of(event.getSource());
         // it has learned to watch its step: falls do nothing, traps and machines half
@@ -265,7 +285,7 @@ public final class NemesisSystem {
         AttributeInstance attack = mob.getAttribute(Attributes.ATTACK_DAMAGE);
         return mob instanceof Enemy && mob instanceof PathfinderMob && mob.isAlive() && !Grudge.isBoss(mob)
                 && !mob.getType().is(NEVER) && !isNemesis(mob) && mob.getAttributeBaseValue(Attributes.MAX_HEALTH) <= 200.0
-                && (mob instanceof RangedAttackMob || attack != null && attack.getValue() > 0.0);
+                && (mob instanceof RangedAttackMob || attack != null && attack.getBaseValue() > 0.0);
     }
 
     private static void rise(NemesisData data, ServerPlayer player, Mob killer) {
@@ -285,6 +305,12 @@ public final class NemesisSystem {
 
     /** What the monster is, without where it is, how it's doing and what this mod did to it. */
     private static CompoundTag body(Mob mob) {
+        if (Arms.tier(mob) > 0) {
+            // it gets a new one that fits its player each time it comes
+            boolean archer = mob instanceof AbstractSkeleton && mob.getMainHandItem().getItem() instanceof BowItem;
+            mob.setItemSlot(EquipmentSlot.MAINHAND, new ItemStack(archer ? Items.BOW : Items.IRON_SWORD));
+            Arms.share(mob, ItemStack.EMPTY);
+        }
         CompoundTag body = mob.saveWithoutId(new CompoundTag());
         for (String key : new String[] {"UUID", "Pos", "Motion", "Rotation", "Passengers", "leash", "Leash", "HurtTime",
                 "DeathTime", "HurtByTimestamp", "Fire", "FallDistance", "active_effects", "Brain", "Health", "Glowing",
@@ -327,14 +353,18 @@ public final class NemesisSystem {
             nemesis.learn(player);
             nemesis.ending = hunt.ending();
             nemesis.returns = nemesis.ending == Nemesis.Ending.COULD_NOT_REACH
-                    ? played(player) + GrudgeConfig.NEMESIS_SHUT_OUT_MINUTES.get() * 1200L : nextVisit(player, 0.5);
+                    ? played(player) + GrudgeConfig.NEMESIS_SHUT_OUT_MINUTES.get() * 1200L
+                    : nextVisit(player, nemesis.ending == Nemesis.Ending.TAUNTED ? 1.0 : 0.5);
             nemesis.mark(hunt.scar());
             if (nemesis.ending == Nemesis.Ending.PLAYER_FLED) {
                 nemesis.escapes++;
             }
-            Talk.say(nemesis, player, nemesis.ending == Nemesis.Ending.PLAYER_FLED ? Talk.LOST_YOU
-                    : nemesis.ending == Nemesis.Ending.COULD_NOT_REACH ? Talk.CANNOT_REACH : Talk.HAD_ENOUGH);
-            player.sendSystemMessage(Component.translatable("grudge.nemesis.leaves", hunt.nemesis.fullName())
+            boolean taunted = nemesis.ending == Nemesis.Ending.TAUNTED;
+            if (!taunted) {
+                Talk.say(nemesis, player, nemesis.ending == Nemesis.Ending.PLAYER_FLED ? Talk.LOST_YOU
+                        : nemesis.ending == Nemesis.Ending.COULD_NOT_REACH ? Talk.CANNOT_REACH : Talk.HAD_ENOUGH);
+            }
+            player.sendSystemMessage(Component.translatable(taunted ? "grudge.nemesis.leaves_bored" : "grudge.nemesis.leaves", hunt.nemesis.fullName())
                     .withStyle(ChatFormatting.GRAY));
         }
         NemesisData.get(hunt.level().getServer()).setDirty();
@@ -436,8 +466,11 @@ public final class NemesisSystem {
         }
         mob.load(nemesis.body.copy());
         mob.setUUID(UUID.randomUUID());
-        arm(nemesis, mob, Strength.refresh(player));
-        if (!place(mob, player)) {
+        double strength = Strength.refresh(player);
+        boolean spares = !Strength.readyToFight(player);
+        arm(nemesis, mob, strength);
+        Weapons.upgrade(mob, nemesis, strength);
+        if (!place(mob, player, spares ? 10.0 : 18.0, spares ? 6.0 : 14.0)) {
             Grudge.LOG.debug("No way to {} for their nemesis {} ({})", player.getScoreboardName(), nemesis.name, nemesis.type);
             mob.discard();
             return false;
@@ -448,7 +481,7 @@ public final class NemesisSystem {
         mob.setPersistenceRequired();
         mob.setCanPickUpLoot(false);
         Scars.show(mob, nemesis.scars);
-        Hunt hunt = new Hunt(nemesis, mob);
+        Hunt hunt = new Hunt(nemesis, mob, strength, spares);
         HUNTS.put(nemesis.player, hunt);
         if (!level.addFreshEntity(mob)) {
             Grudge.LOG.debug("{}'s nemesis {} ({}) wasn't let into the world", player.getScoreboardName(), nemesis.name,
@@ -459,8 +492,11 @@ public final class NemesisSystem {
         mob.setNoAi(true);
         mob.lookAt(net.minecraft.commands.arguments.EntityAnchorArgument.Anchor.EYES, player.getEyePosition());
         level.playSound(null, player.blockPosition(), SoundEvents.RAID_HORN.value(), SoundSource.HOSTILE, 32.0F, 0.7F);
-        MutableComponent words = Component.translatable("grudge.nemesis.returns", nemesis.fullName(), roman(nemesis.level));
-        player.sendSystemMessage(words);
+        player.sendSystemMessage(Component.translatable("grudge.nemesis.returns", nemesis.fullName(), roman(nemesis.level)));
+        if (spares) {
+            player.sendSystemMessage(Component.translatable("grudge.nemesis.spares").withStyle(ChatFormatting.GRAY));
+            return true;
+        }
         List<Component> knows = knows(nemesis);
         if (!knows.isEmpty()) {
             player.sendSystemMessage(Component.translatable("grudge.page.knows",
@@ -498,13 +534,13 @@ public final class NemesisSystem {
         }
     }
 
-    /** Puts it 18 to 32 blocks away, on ground from which it can walk to the player. */
-    private static boolean place(Mob mob, ServerPlayer player) {
+    /** Puts it at least so far away, and at most {@code spread} more, on ground from which it can walk to the player. */
+    private static boolean place(Mob mob, ServerPlayer player, double least, double spread) {
         ServerLevel level = player.serverLevel();
         int paths = 0;
         for (int attempt = 0; attempt < 24 && paths < 3; attempt++) {
             double angle = level.random.nextDouble() * Math.PI * 2.0;
-            double distance = 18.0 + level.random.nextDouble() * 14.0;
+            double distance = least + level.random.nextDouble() * spread;
             int x = player.getBlockX() + (int) Math.round(Math.cos(angle) * distance);
             int z = player.getBlockZ() + (int) Math.round(Math.sin(angle) * distance);
             if (!level.hasChunk(SectionPos.blockToSectionCoord(x), SectionPos.blockToSectionCoord(z))) {
@@ -567,6 +603,9 @@ public final class NemesisSystem {
             if (!scars.isEmpty()) {
                 line(page, Component.translatable("grudge.page.scars",
                         ComponentUtils.formatList(scars, Component.literal(", "))));
+            }
+            if (!Strength.readyToFight(player)) {
+                line(page, Component.translatable("grudge.page.spares"));
             }
             long minutes = (nemesis.returns - played(player)) / 1200L;
             line(page, Component.translatable("grudge.page.when." + (HUNTS.containsKey(player.getUUID()) ? "here"

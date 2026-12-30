@@ -235,6 +235,10 @@ public final class Invasions {
         return InvasionPlace.refusal(player);
     }
 
+    public static boolean isInvader(Entity entity) {
+        return entity.getPersistentData().hasUUID(Invasion.TAG);
+    }
+
     private static final class DrinkLoader extends SimpleJsonResourceReloadListener {
         DrinkLoader() {
             super(new Gson(), "grudge/invasion_drinks");

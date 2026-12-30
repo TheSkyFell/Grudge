@@ -1,26 +1,20 @@
 package com.mintmachine.grudge.nemesis;
 
-import com.mintmachine.grudge.Grudge;
+import com.mintmachine.grudge.arms.Arms;
+import com.mintmachine.grudge.arms.BowShot;
 
-import net.minecraft.core.registries.BuiltInRegistries;
-import net.minecraft.core.registries.Registries;
 import net.minecraft.nbt.ListTag;
 import net.minecraft.nbt.Tag;
+import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.sounds.SoundEvents;
-import net.minecraft.tags.TagKey;
+import net.minecraft.util.RandomSource;
 import net.minecraft.world.InteractionHand;
-import net.minecraft.world.entity.EquipmentSlot;
 import net.minecraft.world.entity.Mob;
 import net.minecraft.world.entity.PathfinderMob;
 import net.minecraft.world.entity.ai.goal.Goal;
 import net.minecraft.world.entity.ai.util.DefaultRandomPos;
-import net.minecraft.world.entity.monster.AbstractIllager;
 import net.minecraft.world.entity.monster.AbstractSkeleton;
-import net.minecraft.world.entity.monster.Zombie;
-import net.minecraft.world.entity.monster.piglin.AbstractPiglin;
-import net.minecraft.world.entity.projectile.AbstractArrow;
-import net.minecraft.world.entity.projectile.ProjectileUtil;
 import net.minecraft.world.item.BowItem;
 import net.minecraft.world.item.CrossbowItem;
 import net.minecraft.world.item.Item;
@@ -33,15 +27,14 @@ import net.minecraft.world.phys.Vec3;
  * and puts it away once it can. One that shoots draws a blade when they stand right in front of it.
  */
 final class Weapons {
-    /** Packs can add bows here. */
-    private static final TagKey<Item> BOWS = TagKey.create(Registries.ITEM, Grudge.id("nemesis_bows"));
     static final double RANGE = 40.0;
+    /** Minecraft's own chance that a monster drops what it holds. */
+    private static final float DROPS = 0.085F;
     private static final double TOO_CLOSE = 3.5;
     /** Ticks between swaps, so that it doesn't flicker. */
     private static final int SETTLES = 40;
     private static final int DRAWS = 25;
     private static final int RESTS = 20;
-    private static final float SPEED = 2.2F;
 
     private final Mob mob;
     private final int level;
@@ -69,21 +62,40 @@ final class Weapons {
     }
 
     /** @return null for those without hands, and those with a crossbow, who can't fight without it */
-    static Weapons of(Mob mob, Nemesis nemesis) {
-        boolean hands = mob instanceof Zombie || mob instanceof AbstractSkeleton || mob instanceof AbstractIllager
-                || mob instanceof AbstractPiglin;
+    static Weapons of(Mob mob, Nemesis nemesis, double strength) {
         Item held = mob.getMainHandItem().getItem();
-        if (!hands || held instanceof CrossbowItem) {
+        if (!Arms.hasHands(mob) || held instanceof CrossbowItem) {
             return null;
         }
         boolean archer = held instanceof BowItem;
         if (archer && !(mob instanceof AbstractSkeleton)) {
             return null;
         }
-        ItemStack other = archer ? new ItemStack(Items.IRON_SWORD) : new ItemStack(BuiltInRegistries.ITEM.getTag(BOWS)
-                .flatMap(bows -> bows.getRandomElement(mob.getRandom())).map(bow -> bow.value()).orElse(Items.BOW));
+        ItemStack other = Arms.best((ServerLevel) mob.level(), strength, !archer, taste(nemesis));
+        if (other.isEmpty()) {
+            other = new ItemStack(archer ? Items.IRON_SWORD : Items.BOW);
+        }
         ListTag chances = nemesis.body.getList("HandDropChances", Tag.TAG_FLOAT);
-        return new Weapons(mob, nemesis.level, archer, other, chances.isEmpty() ? 0.085F : chances.getFloat(0));
+        return new Weapons(mob, nemesis.level, archer, other, chances.isEmpty() ? DROPS : chances.getFloat(0));
+    }
+
+    /** Better than what it had when it rose, for a player who is better armed too. A weapon that was something special it keeps. */
+    static void upgrade(Mob mob, Nemesis nemesis, double strength) {
+        if (!Arms.hasHands(mob)) {
+            return;
+        }
+        ItemStack better = Arms.wantsBetter(mob) ? Arms.best((ServerLevel) mob.level(), strength,
+                mob.getMainHandItem().getItem() instanceof BowItem, taste(nemesis)) : ItemStack.EMPTY;
+        if (better.isEmpty()) {
+            Arms.share(mob, mob.getMainHandItem());
+        } else {
+            Arms.give(mob, better, DROPS);
+        }
+    }
+
+    /** The same nemesis likes the same weapons, until it has won again. */
+    private static RandomSource taste(Nemesis nemesis) {
+        return RandomSource.create(nemesis.player.getLeastSignificantBits() ^ nemesis.name.hashCode() * 31L + nemesis.level);
     }
 
     /** Whether it's shooting, or could, at someone it can't walk to. */
@@ -103,7 +115,7 @@ final class Weapons {
             return false;
         }
         boolean sees = distance < RANGE && mob.hasLineOfSight(player);
-        if (sinceSwap >= SETTLES && (swapped ? !cannotReach : cannotReach && sees)) {
+        if (sinceSwap >= SETTLES && (swapped ? !cannotReach : cannotReach && (sees || isUnder(player)))) {
             swap(!swapped);
             return swapped;
         }
@@ -111,6 +123,13 @@ final class Weapons {
             shoot(player, sees);
         }
         return false;
+    }
+
+    /** At the foot of a pillar or a wall, where it can't see its player: with the bow out it looks for a better spot. */
+    private boolean isUnder(ServerPlayer player) {
+        double x = player.getX() - mob.getX();
+        double z = player.getZ() - mob.getZ();
+        return player.getY() - mob.getY() > 3.0 && x * x + z * z < 64.0;
     }
 
     /** Back to its own weapon, so that it can be dropped. */
@@ -128,8 +147,7 @@ final class Weapons {
         rests = RESTS;
         spot = null;
         mob.goalSelector.setControlFlag(Goal.Flag.MOVE, true);
-        mob.setItemSlot(EquipmentSlot.MAINHAND, (toOther ? other : own).copy());
-        mob.setDropChance(EquipmentSlot.MAINHAND, toOther ? 0.0F : drops);
+        Arms.give(mob, (toOther ? other : own).copy(), toOther ? 0.0F : drops);
         mob.playSound(SoundEvents.ARMOR_EQUIP_LEATHER.value(), 1.0F, 1.0F);
     }
 
@@ -150,7 +168,7 @@ final class Weapons {
             drawn = 1;
         } else if (++drawn > DRAWS) {
             mob.stopUsingItem();
-            loose(player);
+            BowShot.loose(mob, player, 3.0 + level);
             drawn = 0;
             rests = RESTS;
         }
@@ -171,20 +189,5 @@ final class Weapons {
         if (spot != null && (mob.getNavigation().isDone() || mob.tickCount % 10 == 0)) {
             mob.getNavigation().moveTo(spot.x, spot.y, spot.z, 1.2);
         }
-    }
-
-    private void loose(ServerPlayer player) {
-        AbstractArrow arrow = ProjectileUtil.getMobArrow(mob, new ItemStack(Items.ARROW), 1.0F, mob.getMainHandItem());
-        double x = player.getX() - mob.getX();
-        double z = player.getZ() - mob.getZ();
-        double flat = Math.sqrt(x * x + z * z);
-        // arrows fall 0.05 more every tick
-        double drop = 0.03 * flat * flat / (SPEED * SPEED);
-        arrow.shoot(x, player.getY(0.5) - arrow.getY() + drop, z, SPEED, 2.0F);
-        arrow.setBaseDamage((3.0 + level) / SPEED);
-        arrow.setCritArrow(false);
-        arrow.pickup = AbstractArrow.Pickup.DISALLOWED;
-        mob.level().addFreshEntity(arrow);
-        mob.playSound(SoundEvents.SKELETON_SHOOT, 1.0F, 1.0F / (mob.getRandom().nextFloat() * 0.4F + 0.8F));
     }
 }

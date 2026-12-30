@@ -2,6 +2,7 @@ package com.mintmachine.grudge;
 
 import org.slf4j.Logger;
 
+import com.mintmachine.grudge.arms.Arms;
 import com.mintmachine.grudge.invasion.Invasions;
 import com.mintmachine.grudge.nemesis.NemesisSystem;
 import com.mintmachine.grudge.nemesis.Scars;
@@ -20,7 +21,7 @@ import net.neoforged.neoforge.common.NeoForge;
 import net.neoforged.neoforge.event.RegisterCommandsEvent;
 
 /**
- * Monsters that keep up with each player: health and hits by the player's strength, invasions called with a drink, and a
+ * Monsters that keep up with each player: health, hits and weapons by the player's strength, invasions called with a drink, and a
  * nemesis that remembers how its player fights. Based on Adaptive Nemesis by U_Love (MIT, see LICENSE).
  */
 @Mod(Grudge.MOD_ID)
@@ -34,6 +35,7 @@ public final class Grudge {
         GrudgeConfig.register(container);
         Scars.register(modBus);
         Strength.register();
+        Arms.register();
         Invasions.register();
         NemesisSystem.register();
         NeoForge.EVENT_BUS.addListener((RegisterCommandsEvent event) -> GrudgeCommands.register(event.getDispatcher()));

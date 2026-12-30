@@ -1,0 +1,23 @@
+{
+  "min_strength": 35,
+  "weapons": [
+    {
+      "item": {
+        "id": "minecraft:iron_sword"
+      },
+      "weight": 3
+    },
+    {
+      "item": {
+        "id": "minecraft:iron_axe"
+      },
+      "weight": 1
+    },
+    {
+      "item": {
+        "id": "minecraft:bow"
+      },
+      "bow": true
+    }
+  ]
+}

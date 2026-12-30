@@ -6,6 +6,7 @@ import java.util.List;
 import com.mintmachine.grudge.Grudge;
 import com.mintmachine.grudge.GrudgeConfig;
 
+import net.minecraft.commands.arguments.EntityAnchorArgument;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.particles.ParticleOptions;
 import net.minecraft.core.particles.ParticleTypes;
@@ -22,6 +23,8 @@ import net.minecraft.world.effect.MobEffects;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.Mob;
 import net.minecraft.world.entity.OwnableEntity;
+import net.minecraft.world.entity.ai.goal.Goal;
+import net.minecraft.world.entity.monster.piglin.AbstractPiglin;
 import net.minecraft.world.level.pathfinder.Path;
 import net.minecraft.world.phys.Vec3;
 
@@ -36,6 +39,9 @@ final class Hunt {
     private static final int DRAWS_BOW = 60;
     /** It stands there first, so that its player can get ready. */
     private static final int STANDS = 60;
+
+    /** How long it taunts a player who isn't worth a fight. */
+    private static final int TAUNTS_FOR = 600;
 
     final Nemesis nemesis;
     final Mob mob;
@@ -66,10 +72,15 @@ final class Hunt {
     private boolean spokeOfBow;
     private int nextDash;
 
-    Hunt(Nemesis nemesis, Mob mob) {
+    /** Their gear isn't up to it: it only talks, until they start the fight. */
+    private boolean spares;
+
+    /** @param strength of its player, for what it carries */
+    Hunt(Nemesis nemesis, Mob mob, double strength, boolean spares) {
         this.nemesis = nemesis;
         this.mob = mob;
-        weapons = Weapons.of(mob, nemesis);
+        this.spares = spares;
+        weapons = Weapons.of(mob, nemesis, strength);
         bar = new ServerBossEvent(nemesis.fullName(), BossEvent.BossBarColor.PURPLE, BossEvent.BossBarOverlay.PROGRESS);
     }
 
@@ -100,6 +111,72 @@ final class Hunt {
         }
     }
 
+    boolean spares() {
+        return spares;
+    }
+
+    /** Its player has hit it: now it fights. */
+    void provoke(ServerPlayer player) {
+        if (!spares) {
+            return;
+        }
+        spares = false;
+        ticks = STANDS;
+        away = 0;
+        cannotReach = 0;
+        mob.setNoAi(false);
+        steer(true);
+        mob.setTarget(player);
+        showBar();
+        level().playSound(null, mob.blockPosition(), SoundEvents.RAVAGER_ROAR, SoundSource.HOSTILE, 1.0F, 0.9F);
+        Talk.say(nemesis, player, Talk.PROVOKED);
+    }
+
+    /** Whether its own mind moves it. */
+    private void steer(boolean itself) {
+        for (Goal.Flag flag : Goal.Flag.values()) {
+            mob.goalSelector.setControlFlag(flag, itself);
+            mob.targetSelector.setControlFlag(flag, itself);
+        }
+    }
+
+    /** Walks up to its player, looks them over, says what it thinks and goes. @return whether it leaves */
+    private boolean taunt(ServerPlayer player) {
+        boolean here = player.level() == mob.level() && player.distanceToSqr(mob) < 80.0 * 80.0;
+        away = here ? 0 : away + 1;
+        if (ticks >= TAUNTS_FOR || away > LOST_SIGHT) {
+            return true;
+        }
+        // those with a brain instead of goals would do as they like
+        boolean walks = !(mob instanceof AbstractPiglin);
+        if (ticks == STANDS && walks) {
+            mob.setNoAi(false);
+            steer(false);
+        }
+        if (mob.getTarget() != null) {
+            mob.setTarget(null);
+        }
+        if (!here) {
+            return false;
+        }
+        if (ticks == STANDS / 2 || ticks == TAUNTS_FOR / 3 || ticks == TAUNTS_FOR * 2 / 3) {
+            Talk.say(nemesis, player, Talk.TAUNT);
+        }
+        if (ticks > STANDS && walks) {
+            double distance = mob.distanceTo(player);
+            if (distance < 5.0) {
+                mob.getNavigation().stop();
+            } else if (distance > 7.0 && ticks % 10 == 0) {
+                mob.getNavigation().moveTo(player, 1.0);
+            }
+            mob.getLookControl().setLookAt(player, 30.0F, 30.0F);
+        } else {
+            mob.lookAt(EntityAnchorArgument.Anchor.EYES, player.getEyePosition());
+            mob.setYBodyRot(mob.getYHeadRot());
+        }
+        return false;
+    }
+
     /** The mark this visit leaves if it gets away: only when it was badly hurt. */
     Scar scar() {
         if (mob.getHealth() > 0.6F * mob.getMaxHealth()) {
@@ -115,12 +192,14 @@ final class Hunt {
     }
 
     Nemesis.Ending ending() {
-        return away > LOST_SIGHT ? Nemesis.Ending.PLAYER_FLED
+        return spares ? Nemesis.Ending.TAUNTED : away > LOST_SIGHT ? Nemesis.Ending.PLAYER_FLED
                 : cannotReach >= givesUp() ? Nemesis.Ending.COULD_NOT_REACH : Nemesis.Ending.OTHER;
     }
 
     private void greet(ServerPlayer player) {
-        if (nemesis.freshScar != null) {
+        if (nemesis.ending == Nemesis.Ending.TAUNTED) {
+            Talk.say(nemesis, player, Talk.WORTHY);
+        } else if (nemesis.freshScar != null) {
             Talk.say(nemesis, player, Talk.of(nemesis.freshScar));
             nemesis.freshScar = null;
         } else if (nemesis.ending == Nemesis.Ending.PLAYER_FLED) {
@@ -148,6 +227,9 @@ final class Hunt {
     /** @return whether it leaves */
     boolean tick(ServerPlayer player) {
         ticks++;
+        if (spares) {
+            return taunt(player);
+        }
         boolean here = player.level() == mob.level() && player.distanceToSqr(mob) < 80.0 * 80.0;
         away = here ? 0 : away + 1;
         if (ticks > LONGEST || away > LOST_SIGHT || cannotReach >= givesUp()) {

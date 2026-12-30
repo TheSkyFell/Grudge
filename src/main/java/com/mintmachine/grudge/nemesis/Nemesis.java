@@ -24,7 +24,7 @@ final class Nemesis {
             "Bruun", "Kethra", "Gorlin", "Wrex", "Ashkal", "Dorrik", "Fenn", "Ragna", "Ivok"};
 
     enum Ending {
-        WON, PLAYER_FLED, COULD_NOT_REACH, OTHER
+        WON, PLAYER_FLED, COULD_NOT_REACH, TAUNTED, OTHER
     }
 
     final UUID player;
