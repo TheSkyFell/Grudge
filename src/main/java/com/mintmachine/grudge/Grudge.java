@@ -22,8 +22,8 @@ import net.neoforged.neoforge.common.NeoForge;
 import net.neoforged.neoforge.event.RegisterCommandsEvent;
 
 /**
- * Monsters that keep up with each player: health, hits and weapons by the player's strength, invasions called with a drink, and a
- * nemesis that remembers how its player fights. Based on Adaptive Nemesis by U_Love (MIT, see LICENSE).
+ * Monsters that keep up with each player: health, hits and weapons by the player's strength, invasions called with a
+ * drink, and a nemesis that remembers how its player fights. Based on Adaptive Nemesis by U_Love (MIT, see LICENSE).
  */
 @Mod(Grudge.MOD_ID)
 public final class Grudge {

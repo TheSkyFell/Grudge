@@ -28,10 +28,11 @@ import net.neoforged.neoforge.event.server.ServerStoppedEvent;
 import net.neoforged.neoforge.event.tick.ServerTickEvent;
 
 /**
- * An illusory thunderstorm for the players near an invasion (or, by setting, only for the player it came for). Minecraft
- * has one weather for a whole dimension, but each client draws the rain and thunder it was last told, so a player can be
- * told their own. The world's weather doesn't change: no wet crops, no fires put out, no lightning strikes. The lightning
- * is drawn by the clients and hits nothing. Undead in the storm don't burn in daylight ({@link StormAreas#shade}).
+ * An illusory thunderstorm for the players near an invasion (or, by setting, only for the player it came for).
+ * Minecraft has one weather for a whole dimension, but each client draws the rain and thunder it was last told, so a
+ * player can be told their own. The world's weather doesn't change: no wet crops, no fires put out, no lightning
+ * strikes. The lightning is drawn by the clients and hits nothing. Undead in the storm don't burn in daylight ({@link
+ * StormAreas#shade}).
  */
 final class InvasionStorm {
     private static final int INTERVAL = 5;
@@ -48,7 +49,8 @@ final class InvasionStorm {
 
     static void register() {
         NeoForge.EVENT_BUS.addListener(InvasionStorm::onTick);
-        NeoForge.EVENT_BUS.addListener((PlayerEvent.PlayerLoggedOutEvent event) -> SHOWN.remove(event.getEntity().getUUID()));
+        NeoForge.EVENT_BUS.addListener((PlayerEvent.PlayerLoggedOutEvent event) ->
+                SHOWN.remove(event.getEntity().getUUID()));
         NeoForge.EVENT_BUS.addListener((ServerStoppedEvent event) -> {
             SHOWN.clear();
             StormAreas.areas = List.of();

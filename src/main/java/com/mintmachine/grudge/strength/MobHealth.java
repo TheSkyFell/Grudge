@@ -15,7 +15,9 @@ import net.neoforged.bus.api.EventPriority;
 import net.neoforged.neoforge.common.NeoForge;
 import net.neoforged.neoforge.event.entity.EntityJoinLevelEvent;
 
-/** Ordinary monsters spawn with more health near stronger players. Set once; bosses are left to {@link BossStrength}. */
+/**
+ * Ordinary monsters spawn with more health near stronger players. Set once; bosses are left to {@link BossStrength}.
+ */
 public final class MobHealth {
     public static final ResourceLocation MODIFIER = Grudge.id("player_strength");
 

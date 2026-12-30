@@ -26,7 +26,13 @@ public record Motion(int count, boolean climbs, float yaw) {
     public static final Motion NONE = new Motion(0, false, 0.0F);
 
     private static final StreamCodec<RegistryFriendlyByteBuf, Motion> CODEC = StreamCodec.composite(
-            ByteBufCodecs.VAR_INT, Motion::count, ByteBufCodecs.BOOL, Motion::climbs, ByteBufCodecs.FLOAT, Motion::yaw, Motion::new);
+            ByteBufCodecs.VAR_INT,
+            Motion::count,
+            ByteBufCodecs.BOOL,
+            Motion::climbs,
+            ByteBufCodecs.FLOAT,
+            Motion::yaw,
+            Motion::new);
     private static final DeferredRegister<AttachmentType<?>> TYPES = DeferredRegister
             .create(NeoForgeRegistries.ATTACHMENT_TYPES, Grudge.MOD_ID);
     private static final Supplier<AttachmentType<Motion>> MOTION = TYPES.register("motion",

@@ -5,6 +5,9 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import java.io.InputStreamReader;
 import java.io.Reader;
 import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.Locale;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
@@ -22,13 +25,13 @@ class LinesTest {
                 LinesTest.class.getResourceAsStream("/assets/grudge/lang/en_us.json"), StandardCharsets.UTF_8)) {
             lang = JsonParser.parseReader(reader).getAsJsonObject();
         }
-        String talk = new String(java.nio.file.Files.readAllBytes(java.nio.file.Path
+        String talk = new String(Files.readAllBytes(Path
                 .of("src/main/java/com/mintmachine/grudge/nemesis/Talk.java")), StandardCharsets.UTF_8);
         Matcher topics = Pattern.compile("([A-Z_]+)\\((\\d)\\)").matcher(talk);
         int found = 0;
         while (topics.find()) {
             for (int line = 0; line < Integer.parseInt(topics.group(2)); line++) {
-                String key = "grudge.say." + topics.group(1).toLowerCase(java.util.Locale.ROOT) + "." + line;
+                String key = "grudge.say." + topics.group(1).toLowerCase(Locale.ROOT) + "." + line;
                 assertTrue(lang.has(key), key);
                 found++;
             }

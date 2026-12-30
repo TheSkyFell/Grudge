@@ -1,5 +1,7 @@
 package com.mintmachine.grudge.strength;
 
+import java.util.Arrays;
+
 /** The most damage done to one enemy within any 10 seconds, counted in whole seconds. */
 final class DamageWindow {
     static final int SECONDS = 10;
@@ -9,7 +11,7 @@ final class DamageWindow {
 
     void add(long second, double amount) {
         if (newest == Long.MIN_VALUE || second - newest >= SECONDS || second < newest) {
-            java.util.Arrays.fill(damage, 0.0);
+            Arrays.fill(damage, 0.0);
         } else {
             for (long empty = newest + 1; empty <= second; empty++) {
                 damage[(int) Math.floorMod(empty, (long) SECONDS)] = 0.0;

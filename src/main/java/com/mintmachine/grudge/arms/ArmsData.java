@@ -2,6 +2,7 @@ package com.mintmachine.grudge.arms;
 
 import java.util.ArrayList;
 import java.util.Comparator;
+import java.util.IdentityHashMap;
 import java.util.List;
 import java.util.Map;
 
@@ -31,8 +32,8 @@ import net.minecraft.world.item.crafting.RecipeType;
  *    {"item": {"id": "minecraft:iron_sword"}, "weight": 3},
  *    {"parts": [{"id": "silentgear:bow_limbs", "components": {...}}, ...], "bow": true} ]}
  * </pre>
- * {@code parts} go through the crafting recipe that takes them, for weapons that are put together. A set is for players of
- * its strength and up. A file with an empty list switches another mod's file of that name off.
+ * {@code parts} go through the crafting recipe that takes them, for weapons that are put together. A set is for players
+ * of its strength and up. A file with an empty list switches another mod's file of that name off.
  */
 final class ArmsData {
     private record Weapon(List<ItemStack> parts, boolean crafted, double weight, boolean bow) {
@@ -43,7 +44,7 @@ final class ArmsData {
 
     private static volatile List<Set> sets = List.of();
     /** What the parts make; empty when they make nothing. */
-    private static final Map<Weapon, ItemStack> MADE = new java.util.IdentityHashMap<>();
+    private static final Map<Weapon, ItemStack> MADE = new IdentityHashMap<>();
 
     private ArmsData() {
     }
@@ -53,13 +54,16 @@ final class ArmsData {
      * @return a new stack, or an empty one when no set fits
      */
     static ItemStack pick(ServerLevel level, double strength, boolean bow, RandomSource random, double roll) {
-        List<Set> fitting = sets.stream().filter(set -> set.weapons.stream().anyMatch(weapon -> weapon.bow == bow)).toList();
+        List<Set> fitting = sets.stream()
+                .filter(set -> set.weapons.stream().anyMatch(weapon -> weapon.bow == bow))
+                .toList();
         int tier = ArmsMath.tier(fitting.stream().mapToDouble(Set::minStrength).toArray(), strength, roll);
         if (tier < 0) {
             return ItemStack.EMPTY;
         }
         List<Weapon> weapons = fitting.get(tier).weapons.stream().filter(weapon -> weapon.bow == bow).toList();
-        Weapon weapon = weapons.get(ArmsMath.weighted(weapons.stream().mapToDouble(Weapon::weight).toArray(), random.nextDouble()));
+        Weapon weapon = weapons.get(
+                ArmsMath.weighted(weapons.stream().mapToDouble(Weapon::weight).toArray(), random.nextDouble()));
         return make(level, weapon).copy();
     }
 
@@ -91,7 +95,9 @@ final class ArmsData {
             List<ItemStack> parts = new ArrayList<>();
             try {
                 if (crafted) {
-                    weapon.getAsJsonArray("parts").forEach(part -> parts.add(ItemStack.CODEC.parse(ops, part).getOrThrow()));
+                    weapon.getAsJsonArray("parts")
+                            .forEach(part ->
+                                    parts.add(ItemStack.CODEC.parse(ops, part).getOrThrow()));
                 } else {
                     parts.add(ItemStack.CODEC.parse(ops, weapon.get("item")).getOrThrow());
                 }
@@ -99,7 +105,10 @@ final class ArmsData {
                 Grudge.LOG.warn("Arms {}: one left out: {}", id, e.getMessage());
                 continue;
             }
-            weapons.add(new Weapon(List.copyOf(parts), crafted, Math.max(0.0, GsonHelper.getAsDouble(weapon, "weight", 1.0)),
+            weapons.add(new Weapon(
+                    List.copyOf(parts),
+                    crafted,
+                    Math.max(0.0, GsonHelper.getAsDouble(weapon, "weight", 1.0)),
                     GsonHelper.getAsBoolean(weapon, "bow", false)));
         }
         return new Set(id, GsonHelper.getAsDouble(json, "min_strength", 0.0), List.copyOf(weapons));
@@ -114,7 +123,8 @@ final class ArmsData {
         }
 
         @Override
-        protected void apply(Map<ResourceLocation, JsonElement> files, ResourceManager resources, ProfilerFiller profiler) {
+        protected void apply(
+                Map<ResourceLocation, JsonElement> files, ResourceManager resources, ProfilerFiller profiler) {
             RegistryOps<JsonElement> ops = registries.createSerializationContext(JsonOps.INSTANCE);
             List<Set> read = new ArrayList<>();
             files.forEach((id, file) -> {
@@ -130,7 +140,10 @@ final class ArmsData {
             read.sort(Comparator.comparingDouble(Set::minStrength).thenComparing(set -> set.id.toString()));
             MADE.clear();
             sets = List.copyOf(read);
-            Grudge.LOG.info("{} set(s) of arms with {} weapons", sets.size(), sets.stream().mapToInt(set -> set.weapons.size()).sum());
+            Grudge.LOG.info(
+                    "{} set(s) of arms with {} weapons",
+                    sets.size(),
+                    sets.stream().mapToInt(set -> set.weapons.size()).sum());
         }
     }
 }

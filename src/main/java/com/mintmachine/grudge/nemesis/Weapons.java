@@ -23,8 +23,8 @@ import net.minecraft.world.item.Items;
 import net.minecraft.world.phys.Vec3;
 
 /**
- * What a nemesis with hands fights with. One that fights up close takes out a bow for a player it can see but can't get to,
- * and puts it away once it can. One that shoots draws a blade when they stand right in front of it.
+ * What a nemesis with hands fights with. One that fights up close takes out a bow for a player it can see but can't get
+ * to, and puts it away once it can. One that shoots draws a blade when they stand right in front of it.
  */
 final class Weapons {
     static final double RANGE = 40.0;
@@ -79,7 +79,10 @@ final class Weapons {
         return new Weapons(mob, nemesis.level, archer, other, chances.isEmpty() ? DROPS : chances.getFloat(0));
     }
 
-    /** Better than what it had when it rose, for a player who is better armed too. A weapon that was something special it keeps. */
+    /**
+     * Better than what it had when it rose, for a player who is better armed too. A weapon that was something special
+     * it keeps.
+     */
     static void upgrade(Mob mob, Nemesis nemesis, double strength) {
         if (!Arms.hasHands(mob)) {
             return;
@@ -95,7 +98,8 @@ final class Weapons {
 
     /** The same nemesis likes the same weapons, until it has won again. */
     private static RandomSource taste(Nemesis nemesis) {
-        return RandomSource.create(nemesis.player.getLeastSignificantBits() ^ nemesis.name.hashCode() * 31L + nemesis.level);
+        return RandomSource.create(
+                nemesis.player.getLeastSignificantBits() ^ nemesis.name.hashCode() * 31L + nemesis.level);
     }
 
     /** Whether it's shooting, or could, at someone it can't walk to. */
@@ -125,7 +129,9 @@ final class Weapons {
         return false;
     }
 
-    /** At the foot of a pillar or a wall, where it can't see its player: with the bow out it looks for a better spot. */
+    /**
+     * At the foot of a pillar or a wall, where it can't see its player: with the bow out it looks for a better spot.
+     */
     private boolean isUnder(ServerPlayer player) {
         double x = player.getX() - mob.getX();
         double z = player.getZ() - mob.getZ();

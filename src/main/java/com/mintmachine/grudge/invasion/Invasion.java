@@ -44,7 +44,10 @@ import net.minecraft.world.level.storage.loot.parameters.LootContextParams;
 import net.minecraft.world.phys.Vec3;
 import net.neoforged.neoforge.event.EventHooks;
 
-/** One invasion: it stays where it started, wave after wave, until it's beaten, its player dies or a wave takes too long. */
+/**
+ * One invasion: it stays where it started, wave after wave, until it's beaten, its player dies or a wave takes too
+ * long.
+ */
 final class Invasion {
     static final String TAG = Grudge.MOD_ID + ":invader";
     private static final ResourceLocation WAVE_HEALTH = Grudge.id("wave");
@@ -76,7 +79,9 @@ final class Invasion {
         this.level = player.serverLevel();
         this.center = player.blockPosition();
         this.player = player.getUUID();
-        this.bar = new ServerBossEvent(Component.translatable("grudge.invasion.approaching"), BossEvent.BossBarColor.RED,
+        this.bar = new ServerBossEvent(
+                Component.translatable("grudge.invasion.approaching"),
+                BossEvent.BossBarColor.RED,
                 BossEvent.BossBarOverlay.NOTCHED_10);
         bar.setProgress(1.0F);
         tell(Component.translatable("grudge.invasion.approaching").withStyle(ChatFormatting.RED));
@@ -204,7 +209,8 @@ final class Invasion {
                 continue;
             }
             BlockPos pos = new BlockPos(x, level.getHeight(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, x, z), z);
-            if (pos.getY() > level.getMinBuildHeight() && (attempt >= 9 || level.getFluidState(pos.below()).isEmpty())) {
+            if (pos.getY() > level.getMinBuildHeight()
+                    && (attempt >= 9 || level.getFluidState(pos.below()).isEmpty())) {
                 return pos;
             }
         }

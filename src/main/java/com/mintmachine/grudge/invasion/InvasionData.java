@@ -19,9 +19,10 @@ import net.minecraft.util.profiling.ProfilerFiller;
 import net.minecraft.world.entity.EntityType;
 
 /**
- * An invasion's waves and rewards, from {@code data/<ns>/grudge/invasions/*.json}. The format is Adaptive Nemesis's, the
- * fields this mod uses: {@code waves} (each with {@code difficulty_multiplier} and {@code enemies}: {@code entity_type},
- * {@code count}, {@code glowing}, {@code is_boss}) and {@code rewards} ({@code loot_tables}, {@code experience}).
+ * An invasion's waves and rewards, from {@code data/<ns>/grudge/invasions/*.json}. The format is Adaptive Nemesis's,
+ * the fields this mod uses: {@code waves} (each with {@code difficulty_multiplier} and {@code enemies}: {@code
+ * entity_type}, {@code count}, {@code glowing}, {@code is_boss}) and {@code rewards} ({@code loot_tables}, {@code
+ * experience}).
  */
 record InvasionData(ResourceLocation id, List<Wave> waves, List<ResourceLocation> lootTables, int experience) {
     record Wave(double multiplier, List<Group> groups) {
@@ -55,8 +56,11 @@ record InvasionData(ResourceLocation id, List<Wave> waves, List<ResourceLocation
                 if (!BuiltInRegistries.ENTITY_TYPE.containsKey(type)) {
                     Grudge.LOG.warn("Invasion {}: no entity {}, left out", id, type);
                 } else if (count > 0) {
-                    groups.add(new Group(BuiltInRegistries.ENTITY_TYPE.get(type), count,
-                            GsonHelper.getAsBoolean(enemy, "glowing", false), GsonHelper.getAsBoolean(enemy, "is_boss", false)));
+                    groups.add(new Group(
+                            BuiltInRegistries.ENTITY_TYPE.get(type),
+                            count,
+                            GsonHelper.getAsBoolean(enemy, "glowing", false),
+                            GsonHelper.getAsBoolean(enemy, "is_boss", false)));
                 }
             }
             if (!groups.isEmpty()) {
@@ -71,7 +75,8 @@ record InvasionData(ResourceLocation id, List<Wave> waves, List<ResourceLocation
         if (rewards.has("loot_tables")) {
             rewards.getAsJsonArray("loot_tables").forEach(e -> tables.add(ResourceLocation.parse(e.getAsString())));
         }
-        return new InvasionData(id, List.copyOf(waves), List.copyOf(tables), GsonHelper.getAsInt(rewards, "experience", 0));
+        return new InvasionData(
+                id, List.copyOf(waves), List.copyOf(tables), GsonHelper.getAsInt(rewards, "experience", 0));
     }
 
     static final class Loader extends SimpleJsonResourceReloadListener {
@@ -80,7 +85,8 @@ record InvasionData(ResourceLocation id, List<Wave> waves, List<ResourceLocation
         }
 
         @Override
-        protected void apply(Map<ResourceLocation, JsonElement> files, ResourceManager resources, ProfilerFiller profiler) {
+        protected void apply(
+                Map<ResourceLocation, JsonElement> files, ResourceManager resources, ProfilerFiller profiler) {
             Map<ResourceLocation, InvasionData> read = new HashMap<>();
             files.forEach((id, file) -> {
                 try {

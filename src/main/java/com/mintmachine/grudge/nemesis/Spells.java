@@ -15,6 +15,7 @@ import com.hollingsworth.arsnouveau.api.spell.Spell;
 import com.hollingsworth.arsnouveau.api.spell.SpellContext;
 import com.hollingsworth.arsnouveau.client.particle.ParticleColor;
 import com.mintmachine.grudge.GrudgeConfig;
+import com.mintmachine.grudge.arms.Arms;
 
 import net.minecraft.core.Holder;
 import net.minecraft.network.chat.Component;
@@ -40,8 +41,9 @@ import net.neoforged.fml.ModList;
 import net.neoforged.neoforge.common.NeoForge;
 
 /**
- * Ars Nouveau's spells, if the mod is there. A spell is kept as the glyphs it's made of, with spaces between them. A nemesis
- * only casts what's on the list in the settings, always as something it throws, and only at players: nothing happens to blocks.
+ * Ars Nouveau's spells, if the mod is there. A spell is kept as the glyphs it's made of, with spaces between them. A
+ * nemesis only casts what's on the list in the settings, always as something it throws, and only at players: nothing
+ * happens to blocks.
  */
 final class Spells {
     private static final boolean THERE = ModList.get().isLoaded("ars_nouveau");
@@ -60,7 +62,7 @@ final class Spells {
 
     static boolean has(Nemesis nemesis, Mob mob) {
         return THERE && nemesis.level >= GrudgeConfig.NEMESIS_SPELLS_FROM.get()
-                && com.mintmachine.grudge.arms.Arms.hasHands(mob) && !mob.isBaby();
+                && Arms.hasHands(mob) && !mob.isBaby();
     }
 
     /** What it can cast now: one of its own kind, and what it has taken from its player. */
@@ -91,7 +93,9 @@ final class Spells {
                 : mob instanceof AbstractSkeleton ? "gust"
                 : mob instanceof Zombie ? "snare" : null;
         String harm = "ars_nouveau:glyph_harm";
-        return mob instanceof AbstractIllager ? "ars_nouveau:glyph_fangs" : first == null ? harm : "ars_nouveau:glyph_" + first + " " + harm;
+        return mob instanceof AbstractIllager
+                ? "ars_nouveau:glyph_fangs"
+                : first == null ? harm : "ars_nouveau:glyph_" + first + " " + harm;
     }
 
     private static boolean isAllowed(String spell) {
@@ -108,7 +112,8 @@ final class Spells {
         String[] effects = SpellText.kind(spell).split(" ");
         for (int i = 0; i < effects.length; i++) {
             ResourceLocation id = ResourceLocation.parse(effects[i]);
-            name.append(i == 0 ? "" : " + ").append(Component.translatable(id.getNamespace() + ".glyph_name." + id.getPath()));
+            name.append(i == 0 ? "" : " + ")
+                    .append(Component.translatable(id.getNamespace() + ".glyph_name." + id.getPath()));
         }
         return name;
     }
@@ -161,7 +166,8 @@ final class Spells {
                 if (!(event.shooter instanceof Mob mob) || NemesisSystem.hunt(mob) == null) {
                     return;
                 }
-                if (!(event.rayTraceResult instanceof EntityHitResult hit) || !(hit.getEntity() instanceof ServerPlayer player)) {
+                if (!(event.rayTraceResult instanceof EntityHitResult hit)
+                        || !(hit.getEntity() instanceof ServerPlayer player)) {
                     event.setCanceled(true);
                     return;
                 }
@@ -177,8 +183,10 @@ final class Spells {
                         shorten(player);
                         hunt.spellLanded(player);
                     }
-                } else if (event.shooter instanceof ServerPlayer player && hit.getEntity() instanceof LivingEntity target
-                        && NemesisSystem.hunt(target) instanceof Hunt hunt && hunt.nemesis.player.equals(player.getUUID())) {
+                } else if (event.shooter instanceof ServerPlayer player
+                        && hit.getEntity() instanceof LivingEntity target
+                        && NemesisSystem.hunt(target) instanceof Hunt hunt
+                        && hunt.nemesis.player.equals(player.getUUID())) {
                     hunt.hitBySpell(version(event.spell), player);
                 }
             });
@@ -192,8 +200,13 @@ final class Spells {
                 if (effect.getDuration() > most && effect.getDuration() > BEFORE.getOrDefault(effect.getEffect(), 0)) {
                     int left = Math.max(most, BEFORE.getOrDefault(effect.getEffect(), 0));
                     player.removeEffect(effect.getEffect());
-                    player.addEffect(new MobEffectInstance(effect.getEffect(), left, effect.getAmplifier(), effect.isAmbient(),
-                            effect.isVisible(), effect.showIcon()));
+                    player.addEffect(new MobEffectInstance(
+                            effect.getEffect(),
+                            left,
+                            effect.getAmplifier(),
+                            effect.isAmbient(),
+                            effect.isVisible(),
+                            effect.showIcon()));
                 }
             }
             BEFORE.clear();
@@ -211,7 +224,8 @@ final class Spells {
 
         static boolean cast(Mob mob, String text) {
             List<AbstractSpellPart> parts = new ArrayList<>();
-            parts.add(GlyphRegistry.getSpellPart(ResourceLocation.fromNamespaceAndPath("ars_nouveau", "glyph_projectile")));
+            parts.add(GlyphRegistry.getSpellPart(
+                    ResourceLocation.fromNamespaceAndPath("ars_nouveau", "glyph_projectile")));
             for (String glyph : text.split(" ")) {
                 parts.add(GlyphRegistry.getSpellPart(ResourceLocation.parse(glyph)));
             }
@@ -220,8 +234,10 @@ final class Spells {
                 return false;
             }
             int color = color(text);
-            Spell spell = new Spell(parts).withColor(new ParticleColor(color >> 16 & 255, color >> 8 & 255, color & 255));
-            return new EntitySpellResolver(SpellContext.fromEntity(spell, mob, ItemStack.EMPTY)).onCast(ItemStack.EMPTY, mob.level());
+            Spell spell =
+                    new Spell(parts).withColor(new ParticleColor(color >> 16 & 255, color >> 8 & 255, color & 255));
+            return new EntitySpellResolver(SpellContext.fromEntity(spell, mob, ItemStack.EMPTY))
+                    .onCast(ItemStack.EMPTY, mob.level());
         }
     }
 }

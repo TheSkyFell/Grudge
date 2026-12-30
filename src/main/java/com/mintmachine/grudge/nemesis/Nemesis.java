@@ -19,9 +19,11 @@ import net.minecraft.util.RandomSource;
 
 /** One player's nemesis: who it is, how often it has won and what it knew about its player when it last saw them. */
 final class Nemesis {
-    private static final String[] NAMES = {"Morg", "Vask", "Grith", "Ozzak", "Nerul", "Thessik", "Brakka", "Skarn", "Ulmog",
-            "Yrsa", "Dreth", "Kolvar", "Rotgar", "Ishka", "Hesk", "Varn", "Odrun", "Zhul", "Maggath", "Terrek", "Sulva",
-            "Bruun", "Kethra", "Gorlin", "Wrex", "Ashkal", "Dorrik", "Fenn", "Ragna", "Ivok"};
+    private static final String[] NAMES = {
+        "Morg", "Vask", "Grith", "Ozzak", "Nerul", "Thessik", "Brakka", "Skarn", "Ulmog", "Yrsa", "Dreth", "Kolvar",
+        "Rotgar", "Ishka", "Hesk", "Varn", "Odrun", "Zhul", "Maggath", "Terrek", "Sulva", "Bruun", "Kethra", "Gorlin",
+        "Wrex", "Ashkal", "Dorrik", "Fenn", "Ragna", "Ivok"
+    };
 
     static final int MOST_SPELLS = 2;
 
@@ -41,8 +43,12 @@ final class Nemesis {
     boolean jumps;
     boolean runs;
     Turns turns = new Turns(new int[0]);
-    /** Ticks after it starts on a spell at which its player usually jumps aside, and the share of health at which they eat. 0: it can't tell. */
+    /**
+     * Ticks after it starts on a spell at which its player usually jumps aside, and the share of health at which they
+     * eat. 0: it can't tell.
+     */
     double dodgesAt;
+
     double eatsAt;
     /** Spells it has taken from its player, the best first. See {@link Spells}. */
     final List<String> spells = new ArrayList<>();
@@ -151,12 +157,16 @@ final class Nemesis {
     }
 
     double through(CombatStyle style) {
-        return StyleMath.through(style != null && style == main, knowsSecond() && style != null && style == second, level,
+        return StyleMath.through(
+                style != null && style == main,
+                knowsSecond() && style != null && style == second,
+                level,
                 GrudgeConfig.NEMESIS_RESIST.get());
     }
 
     MutableComponent fullName() {
-        return Component.translatable(main == null ? "grudge.nemesis.title.none" : "grudge.nemesis.title." + main.key(), name)
+        return Component.translatable(
+                        main == null ? "grudge.nemesis.title.none" : "grudge.nemesis.title." + main.key(), name)
                 .withStyle(ChatFormatting.RED);
     }
 

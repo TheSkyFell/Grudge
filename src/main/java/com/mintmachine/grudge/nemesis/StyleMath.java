@@ -55,7 +55,9 @@ final class StyleMath {
         return main ? 1.0 - learned : second ? 1.0 - learned / 2.0 : 1.0;
     }
 
-    /** Health: more for its level and much more for its player's strength, as it stands alone against their best weapon. */
+    /**
+     * Health: more for its level and much more for its player's strength, as it stands alone against their best weapon.
+     */
     static double health(int level, double strength) {
         return (40.0 + 20.0 * level) * (1.0 + 0.02 * Math.max(0.0, strength));
     }

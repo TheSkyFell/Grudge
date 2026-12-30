@@ -21,9 +21,9 @@ import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.item.ItemStack;
 
 /**
- * Damage a second of Ars Nouveau spells, add-on glyphs included: every damaging glyph keeps its damage and its bonus per
- * Amplify in the same two settings. The best spell in the book (or other casting item) counts, with the player's own
- * bonuses, and only as often as their mana allows. Only loaded when Ars Nouveau is installed.
+ * Damage a second of Ars Nouveau spells, add-on glyphs included: every damaging glyph keeps its damage and its bonus
+ * per Amplify in the same two settings. The best spell in the book (or other casting item) counts, with the player's
+ * own bonuses, and only as often as their mana allows. Only loaded when Ars Nouveau is installed.
  */
 final class SpellPower {
     /** What all of a player's spells share, looked up once each time the player is scored. */
@@ -93,7 +93,8 @@ final class SpellPower {
                 mage.regen());
     }
 
-    private static double damage(ServerPlayer player, Spell spell, int index, AbstractEffect effect, SpellContext context) {
+    private static double damage(
+            ServerPlayer player, Spell spell, int index, AbstractEffect effect, SpellContext context) {
         SpellStats stats = new SpellStats.Builder().setAugments(spell.getAugments(index, player)).setItems(mage.worn())
                 .build(effect, null, player.level(), player, context);
         double amplify = effect.AMP_VALUE == null ? 0.0 : effect.AMP_VALUE.get() * stats.getAmpMultiplier();

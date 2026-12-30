@@ -1,9 +1,9 @@
 package com.mintmachine.grudge.nemesis;
 
 /**
- * How a player tends to move in a fight. For a moment 10 and 20 ticks ahead it counts how much of a straight line they had
- * covered by then, apart for those who had just turned, had gone the same way for a bit, or for longer. It bets on what
- * happened most often, not on the average: someone who turns every other time is never in the middle.
+ * How a player tends to move in a fight. For a moment 10 and 20 ticks ahead it counts how much of a straight line they
+ * had covered by then, apart for those who had just turned, had gone the same way for a bit, or for longer. It bets on
+ * what happened most often, not on the average: someone who turns every other time is never in the middle.
  */
 final class Turns {
     /** From all the way back (-1) to straight on (1), in steps of a quarter. */
@@ -39,7 +39,9 @@ final class Turns {
         }
     }
 
-    /** What part of their speed to aim ahead by for something that takes this long: 1 as long as it doesn't know them. */
+    /**
+     * What part of their speed to aim ahead by for something that takes this long: 1 as long as it doesn't know them.
+     */
     double bet(int sinceTurn, double ticks) {
         int start = start(sinceTurn, ticks > (Foresight.NEAR + Foresight.FAR) / 2.0);
         if (sum(start) < ENOUGH) {

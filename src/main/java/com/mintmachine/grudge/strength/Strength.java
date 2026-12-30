@@ -31,13 +31,16 @@ public final class Strength {
         HitsByStrength.register();
         BossStrength.register();
         MobHealth.register();
-        NeoForge.EVENT_BUS.addListener((PlayerEvent.PlayerLoggedOutEvent event) -> KNOWN.remove(event.getEntity().getUUID()));
+        NeoForge.EVENT_BUS.addListener((PlayerEvent.PlayerLoggedOutEvent event) ->
+                KNOWN.remove(event.getEntity().getUUID()));
     }
 
     public static double of(ServerPlayer player) {
         Known known = KNOWN.get(player.getUUID());
         long now = player.server.getTickCount();
-        return known != null && now - known.tick() >= 0 && now - known.tick() < FRESH ? known.strength() : refresh(player);
+        return known != null && now - known.tick() >= 0 && now - known.tick() < FRESH
+                ? known.strength()
+                : refresh(player);
     }
 
     public static double refresh(ServerPlayer player) {
@@ -79,8 +82,8 @@ public final class Strength {
     }
 
     /**
-     * Whether a player has the gear for a real fight: armor and a weapon, or fights that have shown as much. Armor alone or a
-     * weapon alone isn't enough.
+     * Whether a player has the gear for a real fight: armor and a weapon, or fights that have shown as much. Armor
+     * alone or a weapon alone isn't enough.
      */
     public static boolean readyToFight(ServerPlayer player) {
         return player.getAttributeValue(Attributes.ARMOR) >= GrudgeConfig.NEMESIS_FAIR_ARMOR.get()

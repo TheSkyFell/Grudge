@@ -21,8 +21,8 @@ import net.minecraft.world.item.component.ItemAttributeModifiers;
 import net.neoforged.fml.ModList;
 
 /**
- * A player's gear in points: armor and health, enchantments, and the best weapon on the hotbar or in the off hand by its
- * damage a second, guns and spell books included, or what they did in their latest fights if that is more
+ * A player's gear in points: armor and health, enchantments, and the best weapon on the hotbar or in the off hand by
+ * its damage a second, guns and spell books included, or what they did in their latest fights if that is more
  * ({@link FightMemory}). No gear is 0.
  */
 final class PlayerPower {
@@ -39,7 +39,8 @@ final class PlayerPower {
     }
 
     private static int enchantments(ServerPlayer player) {
-        int count = player.getMainHandItem().getTagEnchantments().size() + player.getOffhandItem().getTagEnchantments().size();
+        int count = player.getMainHandItem().getTagEnchantments().size()
+                + player.getOffhandItem().getTagEnchantments().size();
         for (ItemStack armor : player.getArmorSlots()) {
             count += armor.getTagEnchantments().size();
         }
@@ -72,7 +73,9 @@ final class PlayerPower {
 
     /** The player's value of {@code attribute}, with {@code stack} in the main hand in place of what is there now. */
     private static double with(ServerPlayer player, ItemStack stack, Holder<Attribute> attribute) {
-        return player.getAttributeValue(attribute) - added(player.getMainHandItem(), attribute) + added(stack, attribute);
+        return player.getAttributeValue(attribute)
+                - added(player.getMainHandItem(), attribute)
+                + added(stack, attribute);
     }
 
     private static double added(ItemStack stack, Holder<Attribute> attribute) {

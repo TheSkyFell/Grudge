@@ -136,8 +136,10 @@ public final class Invasions {
     /** "2 of 5, 7 left", for the command and the tests; empty when there's none. */
     public static String describe(ServerPlayer player) {
         Invasion invasion = ACTIVE.get(player.getUUID());
-        return invasion == null ? "" : invasion.data.id() + " " + invasion.wave() + " of " + invasion.data.waves().size() + ", "
-                + invasion.left() + " left";
+        return invasion == null
+                ? ""
+                : invasion.data.id() + " " + invasion.wave() + " of "
+                        + invasion.data.waves().size() + ", " + invasion.left() + " left";
     }
 
     static Collection<Invasion> all() {
@@ -150,7 +152,9 @@ public final class Invasions {
 
     private static Invasion of(Entity entity) {
         CompoundTag data = entity.getPersistentData();
-        return entity instanceof LivingEntity && data.hasUUID(Invasion.TAG) ? ACTIVE.get(data.getUUID(Invasion.TAG)) : null;
+        return entity instanceof LivingEntity && data.hasUUID(Invasion.TAG)
+                ? ACTIVE.get(data.getUUID(Invasion.TAG))
+                : null;
     }
 
     private static void onDeath(LivingDeathEvent event) {
@@ -245,15 +249,18 @@ public final class Invasions {
         }
 
         @Override
-        protected void apply(Map<ResourceLocation, JsonElement> files, ResourceManager resources, ProfilerFiller profiler) {
+        protected void apply(
+                Map<ResourceLocation, JsonElement> files, ResourceManager resources, ProfilerFiller profiler) {
             Map<Item, List<ResourceLocation>> read = new HashMap<>();
             files.forEach((id, file) -> {
                 try {
                     JsonObject json = file.getAsJsonObject();
-                    Item item = BuiltInRegistries.ITEM.getOptional(ResourceLocation.parse(json.get("item").getAsString()))
+                    Item item = BuiltInRegistries.ITEM
+                            .getOptional(ResourceLocation.parse(json.get("item").getAsString()))
                             .orElseThrow(() -> new IllegalArgumentException("no item " + json.get("item")));
                     List<ResourceLocation> invasions = new ArrayList<>();
-                    json.getAsJsonArray("invasions").forEach(e -> invasions.add(ResourceLocation.parse(e.getAsString())));
+                    json.getAsJsonArray("invasions")
+                            .forEach(e -> invasions.add(ResourceLocation.parse(e.getAsString())));
                     if (invasions.isEmpty()) {
                         throw new IllegalArgumentException("no invasions");
                     }

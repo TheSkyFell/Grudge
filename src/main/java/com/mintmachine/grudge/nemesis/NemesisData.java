@@ -13,7 +13,9 @@ import net.minecraft.nbt.Tag;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.world.level.saveddata.SavedData;
 
-/** Every player's nemesis, and until when (in play time) those who beat theirs are left alone. Saved with the overworld. */
+/**
+ * Every player's nemesis, and until when (in play time) those who beat theirs are left alone. Saved with the overworld.
+ */
 final class NemesisData extends SavedData {
     final Map<UUID, Nemesis> nemeses = new HashMap<>();
     final Map<UUID, Long> restUntil = new HashMap<>();

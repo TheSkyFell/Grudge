@@ -68,9 +68,22 @@ class ForesightTest {
     void takesOnlyWhatItMay() {
         List<String> allowed = List.of("a:glyph_harm", "a:glyph_snare", "a:glyph_pull");
         String amplify = "ars_nouveau:glyph_amplify";
-        assertEquals("a:glyph_harm " + amplify + " " + amplify + " a:glyph_snare", SpellText.version(
-                List.of("a:glyph_projectile", "a:glyph_break", amplify, "a:glyph_harm", amplify, amplify, amplify, "a:glyph_snare", "a:glyph_aoe", "a:glyph_pull"),
-                List.of(false, false, true, false, true, true, true, false, true, false), allowed));
+        assertEquals(
+                "a:glyph_harm " + amplify + " " + amplify + " a:glyph_snare",
+                SpellText.version(
+                        List.of(
+                                "a:glyph_projectile",
+                                "a:glyph_break",
+                                amplify,
+                                "a:glyph_harm",
+                                amplify,
+                                amplify,
+                                amplify,
+                                "a:glyph_snare",
+                                "a:glyph_aoe",
+                                "a:glyph_pull"),
+                        List.of(false, false, true, false, true, true, true, false, true, false),
+                        allowed));
         assertEquals("", SpellText.version(List.of("a:glyph_touch", "a:glyph_break"), List.of(false, false), allowed));
         assertEquals("a:glyph_harm a:glyph_snare", SpellText.kind("a:glyph_harm " + amplify + " a:glyph_snare"));
     }

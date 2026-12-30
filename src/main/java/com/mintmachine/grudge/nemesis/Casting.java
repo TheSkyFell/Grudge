@@ -11,13 +11,14 @@ import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.sounds.SoundEvents;
 import net.minecraft.sounds.SoundSource;
+import net.minecraft.world.InteractionHand;
 import net.minecraft.world.entity.Mob;
 import net.minecraft.world.entity.ai.goal.Goal;
 import net.minecraft.world.phys.Vec3;
 
 /**
- * A nemesis at its spells. It stands still while a ring of light closes around it, and any hit by its player in that time
- * breaks the spell. One that knows when its player jumps aside only pretends to throw it, and does once they have.
+ * A nemesis at its spells. It stands still while a ring of light closes around it, and any hit by its player in that
+ * time breaks the spell. One that knows when its player jumps aside only pretends to throw it, and does once they have.
  */
 final class Casting {
     private static final int HOLDS = 24;
@@ -108,7 +109,7 @@ final class Casting {
 
     /** What its player sees and hears when it throws one. */
     private void lets() {
-        mob.swing(net.minecraft.world.InteractionHand.MAIN_HAND);
+        mob.swing(InteractionHand.MAIN_HAND);
         level().playSound(null, mob.blockPosition(), SoundEvents.EVOKER_CAST_SPELL, SoundSource.HOSTILE, 1.0F, 1.4F);
     }
 
@@ -125,7 +126,9 @@ final class Casting {
 
     private boolean canSee(ServerPlayer player) {
         double distance = mob.distanceTo(player);
-        return distance > (ticks < 0 ? NEAREST : 0.0) && distance < FURTHEST + (ticks < 0 ? 0.0 : 8.0) && mob.hasLineOfSight(player);
+        return distance > (ticks < 0 ? NEAREST : 0.0)
+                && distance < FURTHEST + (ticks < 0 ? 0.0 : 8.0)
+                && mob.hasLineOfSight(player);
     }
 
     private void begin() {
@@ -142,7 +145,9 @@ final class Casting {
         mob.getNavigation().stop();
         Swings.wait(mob, holds + 10);
         steer(false);
-        mob.level().playSound(null, mob.blockPosition(), SoundEvents.EVOKER_PREPARE_ATTACK, SoundSource.HOSTILE, 1.0F, 1.3F);
+        mob.level()
+                .playSound(
+                        null, mob.blockPosition(), SoundEvents.EVOKER_PREPARE_ATTACK, SoundSource.HOSTILE, 1.0F, 1.3F);
     }
 
     private void fizzle() {

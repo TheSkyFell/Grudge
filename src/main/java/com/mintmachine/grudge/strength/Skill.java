@@ -14,7 +14,9 @@ import net.neoforged.neoforge.common.util.FakePlayer;
 import net.neoforged.neoforge.event.entity.living.LivingDeathEvent;
 import net.neoforged.neoforge.event.server.ServerStoppedEvent;
 
-/** A factor around 1 for how a player is doing: up with kills, down with deaths, back to 1 while they aren't fighting. */
+/**
+ * A factor around 1 for how a player is doing: up with kills, down with deaths, back to 1 while they aren't fighting.
+ */
 final class Skill {
     private static final double KILL = 0.02;
     private static final double DEATH = -0.1;
@@ -31,7 +33,8 @@ final class Skill {
         NeoForge.EVENT_BUS.addListener(EventPriority.LOWEST, (LivingDeathEvent event) -> {
             if (event.getEntity() instanceof ServerPlayer player) {
                 add(player, DEATH);
-            } else if (event.getEntity() instanceof Enemy && event.getSource().getEntity() instanceof ServerPlayer player
+            } else if (event.getEntity() instanceof Enemy
+                    && event.getSource().getEntity() instanceof ServerPlayer player
                     && !(player instanceof FakePlayer)) {
                 add(player, KILL);
             }
@@ -48,7 +51,11 @@ final class Skill {
     static double of(ServerPlayer player) {
         State state = STATES.get(player.getUUID());
         double range = GrudgeConfig.SKILL_RANGE.get();
-        return state == null ? 1.0 : Math.clamp(PowerMath.fadedSkill(state.value(), player.server.getTickCount() - state.tick()),
-                1.0 - range, 1.0 + range);
+        return state == null
+                ? 1.0
+                : Math.clamp(
+                        PowerMath.fadedSkill(state.value(), player.server.getTickCount() - state.tick()),
+                        1.0 - range,
+                        1.0 + range);
     }
 }

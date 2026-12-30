@@ -19,8 +19,8 @@ import net.minecraft.world.entity.monster.Zombie;
 import net.minecraft.world.entity.monster.piglin.AbstractPiglin;
 
 /**
- * Paints the scars over the monster's own model, so they move with whatever moves it. Only on zombies, skeletons, illagers
- * and piglins, whose faces and chests are always at the same place in their texture.
+ * Paints the scars over the monster's own model, so they move with whatever moves it. Only on zombies, skeletons,
+ * illagers and piglins, whose faces and chests are always at the same place in their texture.
  */
 final class ScarLayer<T extends LivingEntity, M extends EntityModel<T>> extends RenderLayer<T, M> {
     ScarLayer(RenderLayerParent<T, M> parent) {
@@ -36,12 +36,16 @@ final class ScarLayer<T extends LivingEntity, M extends EntityModel<T>> extends 
         }
         // skeletons have a texture half as high
         boolean flat = mob instanceof AbstractSkeleton;
-        if (!flat && !(mob instanceof Zombie) && !(mob instanceof AbstractIllager) && !(mob instanceof AbstractPiglin)) {
+        if (!flat
+                && !(mob instanceof Zombie)
+                && !(mob instanceof AbstractIllager)
+                && !(mob instanceof AbstractPiglin)) {
             return;
         }
         for (Scar scar : Scar.values()) {
             if ((scars & scar.bit()) != 0) {
-                ResourceLocation texture = Grudge.id("textures/entity/scars/" + scar.key() + (flat ? "_flat" : "") + ".png");
+                ResourceLocation texture =
+                        Grudge.id("textures/entity/scars/" + scar.key() + (flat ? "_flat" : "") + ".png");
                 getParentModel().renderToBuffer(pose, buffers.getBuffer(getParentModel().renderType(texture)),
                         scar == Scar.HEXED ? LightTexture.FULL_BRIGHT : light,
                         LivingEntityRenderer.getOverlayCoords(mob, 0.0F));

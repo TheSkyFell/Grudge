@@ -4,6 +4,7 @@ import java.util.ArrayList;
 import java.util.List;
 
 import com.mintmachine.grudge.GrudgeConfig;
+import com.mintmachine.grudge.arms.Arms;
 
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.registries.BuiltInRegistries;
@@ -22,9 +23,10 @@ import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
 
 /**
- * What a nemesis has picked up from its player by the time it's at the top: the dodge roll, as long and as safe as the player's
- * own (ParCool: 12 ticks, the first 7 can't be hurt), and climbing up walls.
- * It never rolls in the middle of a swing, in the air, with no room for it, or before the last roll is some seconds past.
+ * What a nemesis has picked up from its player by the time it's at the top: the dodge roll, as long and as safe as the
+ * player's own (ParCool: 12 ticks, the first 7 can't be hurt), and climbing up walls.
+ * It never rolls in the middle of a swing, in the air, with no room for it, or before the last roll is some seconds
+ * past.
  */
 final class Moves {
     /** Ticks of a roll in which nothing hurts it. */
@@ -56,7 +58,7 @@ final class Moves {
     }
 
     static boolean has(Nemesis nemesis, Mob mob) {
-        return nemesis.level >= GrudgeConfig.NEMESIS_MOVES_FROM.get() && com.mintmachine.grudge.arms.Arms.hasHands(mob)
+        return nemesis.level >= GrudgeConfig.NEMESIS_MOVES_FROM.get() && Arms.hasHands(mob)
                 && !mob.isBaby();
     }
 
@@ -78,7 +80,11 @@ final class Moves {
         }
         Entity hits = source.getDirectEntity();
         boolean seen = hits instanceof ServerPlayer || hits instanceof Projectile;
-        return seen && roll(hits instanceof Projectile ? hits.getDeltaMovement().reverse() : hits.position().subtract(mob.position()));
+        return seen
+                && roll(
+                        hits instanceof Projectile
+                                ? hits.getDeltaMovement().reverse()
+                                : hits.position().subtract(mob.position()));
     }
 
     /** @return whether a roll has begun this tick */
@@ -243,7 +249,8 @@ final class Moves {
         mob.fallDistance = 0.0F;
         if (crests > 0) {
             // over the edge
-            mob.setDeltaMovement(way.x * 0.22, Math.max(mob.getDeltaMovement().y, crests > 6 ? 0.12 : -0.1), way.z * 0.22);
+            mob.setDeltaMovement(
+                    way.x * 0.22, Math.max(mob.getDeltaMovement().y, crests > 6 ? 0.12 : -0.1), way.z * 0.22);
             mob.hasImpulse = true;
             if (--crests == 0) {
                 letGo(20);

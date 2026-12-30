@@ -36,9 +36,9 @@ import net.neoforged.neoforge.event.AddReloadListenerEvent;
 import net.neoforged.neoforge.event.entity.EntityJoinLevelEvent;
 
 /**
- * Weapons for monsters with hands: a share of them spawns with one that fits the strength of the players near, a few with a
- * bow. {@link ArmsData} says what there is. A weapon adds only part of its damage in a monster's hands, since their hits
- * already grow with the player.
+ * Weapons for monsters with hands: a share of them spawns with one that fits the strength of the players near, a few
+ * with a bow. {@link ArmsData} says what there is. A weapon adds only part of its damage in a monster's hands, since
+ * their hits already grow with the player.
  */
 public final class Arms {
     /** What a monster may be holding and still get something better: nothing, or one of these. */
@@ -134,13 +134,21 @@ public final class Arms {
 
     private static void arm(ServerLevel level, Mob mob) {
         MobSpawnType how = mob.getSpawnType();
-        if (!GrudgeConfig.ARMS.get() || mob.getType().is(NEVER) || Grudge.isBoss(mob) || mob.getPersistentData().contains(TIER)
-                || how == null || how == MobSpawnType.SPAWNER || how == MobSpawnType.CONVERSION || !wantsBetter(mob)) {
+        if (!GrudgeConfig.ARMS.get()
+                || mob.getType().is(NEVER)
+                || Grudge.isBoss(mob)
+                || mob.getPersistentData().contains(TIER)
+                || how == null
+                || how == MobSpawnType.SPAWNER
+                || how == MobSpawnType.CONVERSION
+                || !wantsBetter(mob)) {
             return;
         }
         double strength = Strength.near(level, mob.position());
         RandomSource random = mob.getRandom();
-        if (strength < 0.0 || random.nextDouble() >= ArmsMath.chance(strength, GrudgeConfig.ARMS_LEAST.get(), GrudgeConfig.ARMS_MOST.get())) {
+        if (strength < 0.0
+                || random.nextDouble()
+                        >= ArmsMath.chance(strength, GrudgeConfig.ARMS_LEAST.get(), GrudgeConfig.ARMS_MOST.get())) {
             return;
         }
         ItemStack weapon = ArmsData.pick(level, strength, wantsBow(mob, random), random, random.nextDouble());

@@ -73,8 +73,13 @@ public final class InvasionPlace {
     /** Open Parties and Claims, in a class of its own so that it's only loaded with that mod. */
     private static final class Claims {
         static boolean any(ServerPlayer player) {
-            return OpenPACServerAPI.get(player.server).getServerClaimsManager().get(player.level().dimension().location(),
-                    player.chunkPosition().x, player.chunkPosition().z) != null;
+            return OpenPACServerAPI.get(player.server)
+                            .getServerClaimsManager()
+                            .get(
+                                    player.level().dimension().location(),
+                                    player.chunkPosition().x,
+                                    player.chunkPosition().z)
+                    != null;
         }
 
         /** Whether a claim this close is closed to the player: not their own, their party's or one they're let into. */

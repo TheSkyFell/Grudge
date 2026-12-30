@@ -10,7 +10,10 @@ import net.minecraft.world.entity.monster.RangedAttackMob;
 import net.minecraft.world.entity.monster.Zombie;
 import net.minecraft.world.item.BowItem;
 
-/** How a zombie with a bow fights: it shoots from where it can see its target, and uses its fists on those who come close. */
+/**
+ * How a zombie with a bow fights: it shoots from where it can see its target, and uses its fists on those who come
+ * close.
+ */
 final class BowGoal extends Goal {
     private static final double RANGE = 20.0;
     private static final double TOO_CLOSE = 4.0;

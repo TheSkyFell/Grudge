@@ -25,7 +25,8 @@ public final class GrudgeClient {
         for (EntityType<?> type : event.getEntityTypes()) {
             EntityRenderer<?> renderer = event.getRenderer(type);
             if (renderer instanceof LivingEntityRenderer<?, ?> living
-                    && (living.getModel() instanceof HumanoidModel<?> || living.getModel() instanceof IllagerModel<?>)) {
+                    && (living.getModel() instanceof HumanoidModel<?>
+                            || living.getModel() instanceof IllagerModel<?>)) {
                 add(living);
             }
         }

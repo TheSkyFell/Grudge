@@ -18,7 +18,8 @@ public enum CombatStyle {
     MELEE, RANGED, MAGIC, EXPLOSIVES, PETS;
 
     private static final TagKey<DamageType> IS_MAGIC = TagKey.create(Registries.DAMAGE_TYPE, Grudge.id("style/magic"));
-    private static final TagKey<DamageType> IS_RANGED = TagKey.create(Registries.DAMAGE_TYPE, Grudge.id("style/ranged"));
+    private static final TagKey<DamageType> IS_RANGED =
+            TagKey.create(Registries.DAMAGE_TYPE, Grudge.id("style/ranged"));
 
     /** How a hit was made; null when nobody made it (a fall, lava, a machine). */
     static CombatStyle of(DamageSource source) {

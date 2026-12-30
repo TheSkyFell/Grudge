@@ -15,14 +15,17 @@ import net.minecraft.world.entity.LivingEntity;
 import net.neoforged.fml.ModList;
 
 /**
- * Shows a roll or a climb. The somersault turns the whole monster, whatever its model; arms and legs are tucked in by an
- * animation, played by Better Mob Combat Reimagined if it's there.
+ * Shows a roll or a climb. The somersault turns the whole monster, whatever its model; arms and legs are tucked in by
+ * an animation, played by Better Mob Combat Reimagined if it's there.
  */
 public final class MotionView {
     private static final boolean SWINGS = ModList.get().isLoaded("better_mob_combat_reimagined");
     private static final Map<LivingEntity, Seen> SEEN = new WeakHashMap<>();
     /** Points of the tucked-in body, forward and up from the hips, in shares of the height. */
-    private static final double[][] BODY = {{0.12, 0.5}, {-0.12, 0.5}, {0.3, -0.05}, {0.25, -0.3}, {-0.15, -0.2}, {0.0, -0.45}};
+    private static final double[][] BODY = {
+        {0.12, 0.5}, {-0.12, 0.5}, {0.3, -0.05}, {0.25, -0.3}, {-0.15, -0.2}, {0.0, -0.45}
+    };
+
     private static final double HIPS = 0.45;
 
     private record Seen(int count, int since) {

@@ -3,6 +3,7 @@ package com.mintmachine.grudge.nemesis;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.UUID;
 
@@ -14,6 +15,12 @@ import com.mintmachine.grudge.invasion.Invasions;
 import com.mintmachine.grudge.strength.FightMemory;
 import com.mintmachine.grudge.strength.Strength;
 
+import net.minecraft.Util;
+import net.minecraft.commands.arguments.EntityAnchorArgument;
+import net.minecraft.core.Holder;
+import net.minecraft.tags.DamageTypeTags;
+import net.minecraft.world.entity.projectile.EvokerFangs;
+import net.minecraft.world.entity.projectile.Projectile;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.BowItem;
@@ -73,14 +80,15 @@ import net.neoforged.neoforge.event.tick.ServerTickEvent;
 
 /**
  * A monster that kills a player becomes their nemesis. It leaves, and comes back for them later, stronger each time it
- * wins, with an answer to the way they fought when it last saw them ({@link CombatStyle}): it takes less damage from that
- * style, and closes in on archers and mages, shoves off those who crowd it, scatters pets and breaks shields. It only
- * knows what it saw, so a player who changes their style has the better of it, until the next time.
+ * wins, with an answer to the way they fought when it last saw them ({@link CombatStyle}): it takes less damage from
+ * that style, and closes in on archers and mages, shoves off those who crowd it, scatters pets and breaks shields. It
+ * only knows what it saw, so a player who changes their style has the better of it, until the next time.
  */
 public final class NemesisSystem {
     private static final String TAG = Grudge.MOD_ID + ":nemesis";
     private static final ResourceLocation MODIFIER = Grudge.id("nemesis");
-    private static final TagKey<EntityType<?>> NEVER = TagKey.create(Registries.ENTITY_TYPE, Grudge.id("never_nemesis"));
+    private static final TagKey<EntityType<?>> NEVER =
+            TagKey.create(Registries.ENTITY_TYPE, Grudge.id("never_nemesis"));
     /** Hunts now, by player. */
     private static final Map<UUID, Hunt> HUNTS = new HashMap<>();
     /** Monsters that just made their kill and are about to leave, with the tick they do. */
@@ -95,7 +103,7 @@ public final class NemesisSystem {
         NeoForge.EVENT_BUS.addListener(NemesisSystem::onIncoming);
         // its fangs bite a moment after the spell, straight through armor: the spell's limit holds for them too
         NeoForge.EVENT_BUS.addListener(EventPriority.LOWEST, (LivingIncomingDamageEvent event) -> {
-            if (event.getSource().getDirectEntity() instanceof net.minecraft.world.entity.projectile.EvokerFangs fangs
+            if (event.getSource().getDirectEntity() instanceof EvokerFangs fangs
                     && fangs.getOwner() != null && hunt(fangs.getOwner()) instanceof Hunt hunt) {
                 double bite = event.getEntity() instanceof ServerPlayer ? hunt.spellDamage(event.getAmount()) : 0.0;
                 if (bite > 0.0) {
@@ -126,7 +134,7 @@ public final class NemesisSystem {
                 event.setCanceled(true);
             }
             if (!event.getLevel().isClientSide() && !event.loadedFromDisk()
-                    && event.getEntity() instanceof net.minecraft.world.entity.projectile.Projectile shot
+                    && event.getEntity() instanceof Projectile shot
                     && shot.getOwner() instanceof Mob mob && hunt(mob) instanceof Hunt hunt
                     && mob.level().getPlayerByUUID(hunt.nemesis.player) instanceof ServerPlayer player) {
                 hunt.aim(shot, player);
@@ -249,22 +257,27 @@ public final class NemesisSystem {
         }
         if (hunt.spares()) {
             // only its player can start this fight: not their pets or machines, and not a friend
-            if (!(event.getSource().getEntity() instanceof ServerPlayer player) || !player.getUUID().equals(hunt.nemesis.player)
+            if (!(event.getSource().getEntity() instanceof ServerPlayer player)
+                    || !player.getUUID().equals(hunt.nemesis.player)
                     || event.getAmount() <= 0.0F) {
                 event.setCanceled(true);
                 return;
             }
             hunt.provoke(player);
-        } else if (event.getAmount() > 0.0F && hunt.dodges(event.getSource(),
-                event.getEntity().level().getPlayerByUUID(hunt.nemesis.player) instanceof ServerPlayer player ? player : null)) {
+        } else if (event.getAmount() > 0.0F
+                && hunt.dodges(
+                        event.getSource(),
+                        event.getEntity().level().getPlayerByUUID(hunt.nemesis.player) instanceof ServerPlayer player
+                                ? player
+                                : null)) {
             event.setCanceled(true);
             return;
         }
         CombatStyle style = CombatStyle.of(event.getSource());
         // it has learned to watch its step: falls do nothing, traps and machines half
         double through = style != null ? hunt.nemesis.through(style)
-                : event.getSource().is(net.minecraft.tags.DamageTypeTags.IS_FALL) ? 0.0
-                : event.getSource().is(net.minecraft.tags.DamageTypeTags.BYPASSES_INVULNERABILITY) ? 1.0 : 0.5;
+                : event.getSource().is(DamageTypeTags.IS_FALL) ? 0.0
+                : event.getSource().is(DamageTypeTags.BYPASSES_INVULNERABILITY) ? 1.0 : 0.5;
         if (through <= 0.0) {
             event.setCanceled(true);
         } else {
@@ -301,7 +314,8 @@ public final class NemesisSystem {
         if (GrudgeConfig.NEMESIS.get() && event.getSource().getEntity() instanceof Mob killer && suits(killer)) {
             NemesisData data = NemesisData.get(player.server);
             long played = played(player);
-            if (!data.nemeses.containsKey(player.getUUID()) && played >= GrudgeConfig.NEMESIS_FIRST_MINUTES.get() * 1200L
+            if (!data.nemeses.containsKey(player.getUUID())
+                    && played >= GrudgeConfig.NEMESIS_FIRST_MINUTES.get() * 1200L
                     && played >= data.restUntil.getOrDefault(player.getUUID(), 0L)) {
                 rise(data, player, killer);
             }
@@ -311,8 +325,13 @@ public final class NemesisSystem {
     /** Whether this kind of monster can become one: it walks, it fights, and it isn't a boss. */
     private static boolean suits(Mob mob) {
         AttributeInstance attack = mob.getAttribute(Attributes.ATTACK_DAMAGE);
-        return mob instanceof Enemy && mob instanceof PathfinderMob && mob.isAlive() && !Grudge.isBoss(mob)
-                && !mob.getType().is(NEVER) && !isNemesis(mob) && mob.getAttributeBaseValue(Attributes.MAX_HEALTH) <= 200.0
+        return mob instanceof Enemy
+                && mob instanceof PathfinderMob
+                && mob.isAlive()
+                && !Grudge.isBoss(mob)
+                && !mob.getType().is(NEVER)
+                && !isNemesis(mob)
+                && mob.getAttributeBaseValue(Attributes.MAX_HEALTH) <= 200.0
                 && (mob instanceof RangedAttackMob || attack != null && attack.getBaseValue() > 0.0);
     }
 
@@ -347,7 +366,9 @@ public final class NemesisSystem {
         }
         if (body.contains("NeoForgeData")) {
             CompoundTag extra = body.getCompound("NeoForgeData");
-            List.copyOf(extra.getAllKeys()).stream().filter(key -> key.startsWith(Grudge.MOD_ID + ":")).forEach(extra::remove);
+            List.copyOf(extra.getAllKeys()).stream()
+                    .filter(key -> key.startsWith(Grudge.MOD_ID + ":"))
+                    .forEach(extra::remove);
         }
         return body;
     }
@@ -370,7 +391,8 @@ public final class NemesisSystem {
         HUNTS.remove(player.getUUID());
         hunt.end(true);
         NemesisData.get(player.server).setDirty();
-        player.sendSystemMessage(Component.translatable("grudge.nemesis.wins", nemesis.fullName(), roman(nemesis.level)));
+        player.sendSystemMessage(
+                Component.translatable("grudge.nemesis.wins", nemesis.fullName(), roman(nemesis.level)));
         Talk.say(nemesis, player, Talk.WINS);
     }
 
@@ -394,7 +416,8 @@ public final class NemesisSystem {
                 Talk.say(nemesis, player, nemesis.ending == Nemesis.Ending.PLAYER_FLED ? Talk.LOST_YOU
                         : nemesis.ending == Nemesis.Ending.COULD_NOT_REACH ? Talk.CANNOT_REACH : Talk.HAD_ENOUGH);
             }
-            player.sendSystemMessage(Component.translatable(taunted ? "grudge.nemesis.leaves_bored" : "grudge.nemesis.leaves", hunt.nemesis.fullName())
+            player.sendSystemMessage(Component.translatable(
+                            taunted ? "grudge.nemesis.leaves_bored" : "grudge.nemesis.leaves", hunt.nemesis.fullName())
                     .withStyle(ChatFormatting.GRAY));
         }
         NemesisData.get(hunt.level().getServer()).setDirty();
@@ -411,11 +434,19 @@ public final class NemesisSystem {
         if (player != null) {
             Talk.say(nemesis, player, Talk.DIES);
             data.restUntil.put(nemesis.player, played(player) + GrudgeConfig.NEMESIS_REST_MINUTES.get() * 1200L);
-            server.getPlayerList().broadcastSystemMessage(Component.translatable("grudge.nemesis.beaten",
-                    player.getDisplayName(), nemesis.fullName(), roman(nemesis.level)).withStyle(ChatFormatting.GOLD), false);
+            server.getPlayerList()
+                    .broadcastSystemMessage(
+                            Component.translatable(
+                                            "grudge.nemesis.beaten",
+                                            player.getDisplayName(),
+                                            nemesis.fullName(),
+                                            roman(nemesis.level))
+                                    .withStyle(ChatFormatting.GOLD),
+                            false);
         }
         data.setDirty();
-        ResourceKey<LootTable> table = ResourceKey.create(Registries.LOOT_TABLE, Grudge.id("nemesis/level_" + nemesis.level));
+        ResourceKey<LootTable> table =
+                ResourceKey.create(Registries.LOOT_TABLE, Grudge.id("nemesis/level_" + nemesis.level));
         LootParams params = new LootParams.Builder(hunt.level()).withParameter(LootContextParams.THIS_ENTITY, hunt.mob)
                 .withParameter(LootContextParams.ORIGIN, hunt.mob.position())
                 .withParameter(LootContextParams.DAMAGE_SOURCE, event.getSource()).create(LootContextParamSets.ENTITY);
@@ -472,7 +503,7 @@ public final class NemesisSystem {
         if (!player.onGround() || player.isPassenger() || player.isInWater()) {
             return "not on the ground";
         }
-        if (net.minecraft.Util.getMillis() - player.getLastActionTime() > 60_000L) {
+        if (Util.getMillis() - player.getLastActionTime() > 60_000L) {
             return "away from the keyboard";
         }
         if (GrudgeConfig.NEMESIS_CLAIMS_SAFE.get() && InvasionPlace.claimed(player)) {
@@ -481,7 +512,8 @@ public final class NemesisSystem {
         if (Invasions.active(player)) {
             return "in an invasion";
         }
-        if (!player.level().getEntitiesOfClass(LivingEntity.class, player.getBoundingBox().inflate(48.0), Grudge::isBoss)
+        if (!player.level()
+                .getEntitiesOfClass(LivingEntity.class, player.getBoundingBox().inflate(48.0), Grudge::isBoss)
                 .isEmpty()) {
             return "near a boss";
         }
@@ -501,7 +533,8 @@ public final class NemesisSystem {
         arm(nemesis, mob, strength);
         Weapons.upgrade(mob, nemesis, strength);
         if (!place(mob, player, spares ? 10.0 : 18.0, spares ? 6.0 : 14.0)) {
-            Grudge.LOG.debug("No way to {} for their nemesis {} ({})", player.getScoreboardName(), nemesis.name, nemesis.type);
+            Grudge.LOG.debug(
+                    "No way to {} for their nemesis {} ({})", player.getScoreboardName(), nemesis.name, nemesis.type);
             mob.discard();
             return false;
         }
@@ -520,9 +553,10 @@ public final class NemesisSystem {
             return false;
         }
         mob.setNoAi(true);
-        mob.lookAt(net.minecraft.commands.arguments.EntityAnchorArgument.Anchor.EYES, player.getEyePosition());
+        mob.lookAt(EntityAnchorArgument.Anchor.EYES, player.getEyePosition());
         level.playSound(null, player.blockPosition(), SoundEvents.RAID_HORN.value(), SoundSource.HOSTILE, 32.0F, 0.7F);
-        player.sendSystemMessage(Component.translatable("grudge.nemesis.returns", nemesis.fullName(), roman(nemesis.level)));
+        player.sendSystemMessage(
+                Component.translatable("grudge.nemesis.returns", nemesis.fullName(), roman(nemesis.level)));
         if (spares) {
             player.sendSystemMessage(Component.translatable("grudge.nemesis.spares").withStyle(ChatFormatting.GRAY));
             return true;
@@ -546,7 +580,8 @@ public final class NemesisSystem {
             for (AttributeModifier modifier : List.copyOf(health.getModifiers())) {
                 health.removeModifier(modifier.id());
             }
-            double wanted = Math.min(1024.0, StyleMath.health(nemesis.level, strength) * GrudgeConfig.NEMESIS_HEALTH.get());
+            double wanted =
+                    Math.min(1024.0, StyleMath.health(nemesis.level, strength) * GrudgeConfig.NEMESIS_HEALTH.get());
             health.addPermanentModifier(new AttributeModifier(MODIFIER, Math.max(0.0, wanted - health.getBaseValue()),
                     AttributeModifier.Operation.ADD_VALUE));
         }
@@ -561,7 +596,7 @@ public final class NemesisSystem {
         mob.setHealth(mob.getMaxHealth());
     }
 
-    private static void modify(Mob mob, net.minecraft.core.Holder<Attribute> attribute, double amount,
+    private static void modify(Mob mob, Holder<Attribute> attribute, double amount,
             AttributeModifier.Operation how) {
         AttributeInstance instance = mob.getAttribute(attribute);
         if (instance != null) {
@@ -569,7 +604,9 @@ public final class NemesisSystem {
         }
     }
 
-    /** Puts it at least so far away, and at most {@code spread} more, on ground from which it can walk to the player. */
+    /**
+     * Puts it at least so far away, and at most {@code spread} more, on ground from which it can walk to the player.
+     */
     private static boolean place(Mob mob, ServerPlayer player, double least, double spread) {
         ServerLevel level = player.serverLevel();
         int paths = 0;
@@ -601,7 +638,8 @@ public final class NemesisSystem {
         for (int step = 0; step <= 20; step++) {
             BlockPos pos = new BlockPos(x, y + (step % 2 == 0 ? step / 2 : -(step + 1) / 2), z);
             BlockPos below = pos.below();
-            if (level.getBlockState(below).isFaceSturdy(level, below, Direction.UP) && level.getFluidState(pos).isEmpty()
+            if (level.getBlockState(below).isFaceSturdy(level, below, Direction.UP)
+                    && level.getFluidState(pos).isEmpty()
                     && level.noCollision(mob.getType().getSpawnAABB(x + 0.5, pos.getY(), z + 0.5))) {
                 return pos;
             }
@@ -623,12 +661,19 @@ public final class NemesisSystem {
             line(page, Component.translatable(nemesis.kills == 1 ? "grudge.page.killed_once" : "grudge.page.killed",
                     nemesis.kills));
             if (nemesis.escapes > 0) {
-                line(page, Component.translatable(nemesis.escapes == 1 ? "grudge.page.escaped_once" : "grudge.page.escaped",
-                        nemesis.escapes));
+                line(
+                        page,
+                        Component.translatable(
+                                nemesis.escapes == 1 ? "grudge.page.escaped_once" : "grudge.page.escaped",
+                                nemesis.escapes));
             }
             List<Component> knows = knows(nemesis);
-            line(page, knows.isEmpty() ? Component.translatable("grudge.page.knows_nothing")
-                    : Component.translatable("grudge.page.knows", ComponentUtils.formatList(knows, Component.literal(", "))));
+            line(
+                    page,
+                    knows.isEmpty()
+                            ? Component.translatable("grudge.page.knows_nothing")
+                            : Component.translatable(
+                                    "grudge.page.knows", ComponentUtils.formatList(knows, Component.literal(", "))));
             if (!nemesis.spells.isEmpty()) {
                 line(page, Component.translatable("grudge.page.stole", ComponentUtils.formatList(
                         nemesis.spells.stream().map(Spells::name).toList(), Component.literal(", "))));
@@ -709,15 +754,26 @@ public final class NemesisSystem {
         double[] damage = StyleMemory.damage(player);
         StringBuilder style = new StringBuilder();
         for (CombatStyle each : CombatStyle.values()) {
-            style.append(style.isEmpty() ? "" : ", ").append(each.key()).append(' ').append(Math.round(damage[each.ordinal()]));
+            style.append(style.isEmpty() ? "" : ", ")
+                    .append(each.key())
+                    .append(' ')
+                    .append(Math.round(damage[each.ordinal()]));
         }
-        MutableComponent text = Component.translatable("grudge.command.style", player.getDisplayName(), style.toString());
+        MutableComponent text =
+                Component.translatable("grudge.command.style", player.getDisplayName(), style.toString());
         if (nemesis == null) {
             return text.append("\n").append(Component.translatable("grudge.command.no_nemesis"));
         }
-        text.append(String.format(java.util.Locale.ROOT, "\nturns %s (it: %s), jumps aside at %.0f (it: %.0f), eats at %.0f%% (it: %.0f%%), spells %s",
-                StyleMemory.turns(player).turns(), nemesis.turns.turns(), StyleMemory.dodgesAt(player), nemesis.dodgesAt,
-                StyleMemory.eatsAt(player) * 100.0, nemesis.eatsAt * 100.0, nemesis.spells));
+        text.append(String.format(
+                Locale.ROOT,
+                "\nturns %s (it: %s), jumps aside at %.0f (it: %.0f), eats at %.0f%% (it: %.0f%%), spells %s",
+                StyleMemory.turns(player).turns(),
+                nemesis.turns.turns(),
+                StyleMemory.dodgesAt(player),
+                nemesis.dodgesAt,
+                StyleMemory.eatsAt(player) * 100.0,
+                nemesis.eatsAt * 100.0,
+                nemesis.spells));
         long minutes = Math.max(0L, (nemesis.returns - played(player)) / 1200L);
         String reason = notNow(player);
         return text.append("\n").append(Component.translatable("grudge.command.nemesis", nemesis.fullName(),

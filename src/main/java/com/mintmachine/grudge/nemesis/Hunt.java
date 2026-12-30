@@ -1,7 +1,10 @@
 package com.mintmachine.grudge.nemesis;
 
 import java.util.ArrayList;
+import java.util.Comparator;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
 
 import com.mintmachine.grudge.Grudge;
 import com.mintmachine.grudge.GrudgeConfig;
@@ -26,6 +29,7 @@ import net.minecraft.world.entity.Mob;
 import net.minecraft.world.entity.OwnableEntity;
 import net.minecraft.world.entity.ai.goal.Goal;
 import net.minecraft.world.entity.monster.piglin.AbstractPiglin;
+import net.minecraft.world.entity.projectile.Projectile;
 import net.minecraft.world.level.pathfinder.Path;
 import net.minecraft.world.phys.Vec3;
 
@@ -85,7 +89,7 @@ final class Hunt {
     /** Damage the spell it cast last may still do. */
     private double spellDamage;
     /** What its player has hit it with this time, and how often. */
-    private final java.util.Map<String, Integer> seenSpells = new java.util.LinkedHashMap<>();
+    private final Map<String, Integer> seenSpells = new LinkedHashMap<>();
     private boolean spokeOfSpell;
     private boolean spokeOfTheft;
     private boolean spokeOfDodge;
@@ -164,7 +168,10 @@ final class Hunt {
             return;
         }
         seenSpells.merge(spell, 1, Integer::sum);
-        if (!spokeOfTheft && casting != null && nemesis.spells.stream().noneMatch(known -> SpellText.kind(known).equals(SpellText.kind(spell)))) {
+        if (!spokeOfTheft
+                && casting != null
+                && nemesis.spells.stream()
+                        .noneMatch(known -> SpellText.kind(known).equals(SpellText.kind(spell)))) {
             spokeOfTheft = true;
             Talk.say(nemesis, player, Talk.THEFT);
         }
@@ -173,20 +180,22 @@ final class Hunt {
     /** The spells it was hit with, most often first. */
     List<String> seenSpells() {
         List<String> seen = new ArrayList<>(seenSpells.keySet());
-        seen.sort(java.util.Comparator.comparing(seenSpells::get, java.util.Comparator.reverseOrder()));
+        seen.sort(Comparator.comparing(seenSpells::get, Comparator.reverseOrder()));
         return seen;
     }
 
     /** Aims something it has just shot at where its player will be. */
-    void aim(net.minecraft.world.entity.projectile.Projectile shot, ServerPlayer player) {
+    void aim(Projectile shot, ServerPlayer player) {
         Vec3 flight = shot.getDeltaMovement();
         Vec3 walks = Tracks.velocity(player);
         double speed = flight.length();
         if (speed < 0.1 || walks == Vec3.ZERO || player.level() != mob.level()) {
             return;
         }
-        double ticks = Foresight.flight(player.getX() - shot.getX(), player.getZ() - shot.getZ(), walks.x, walks.z, speed);
-        shot.setDeltaMovement(flight.add(walks.scale(nemesis.leads(ticks, Tracks.sinceTurn(player), mob.getRandom().nextDouble() * 2.0 - 1.0))));
+        double ticks =
+                Foresight.flight(player.getX() - shot.getX(), player.getZ() - shot.getZ(), walks.x, walks.z, speed);
+        shot.setDeltaMovement(flight.add(walks.scale(
+                nemesis.leads(ticks, Tracks.sinceTurn(player), mob.getRandom().nextDouble() * 2.0 - 1.0))));
     }
 
     private void speakOfMoves(ServerPlayer player) {
@@ -340,7 +349,11 @@ final class Hunt {
             everySecond(player);
         }
         if (casting != null) {
-            boolean free = (moves == null || !moves.busy()) && leapIn == 0 && shoveIn == 0 && inTheAir < 0 && mob.onGround()
+            boolean free = (moves == null || !moves.busy())
+                    && leapIn == 0
+                    && shoveIn == 0
+                    && inTheAir < 0
+                    && mob.onGround()
                     && !Swings.isSwinging(mob);
             if (casting.tick(player, free)) {
                 spellDamage = 5.0 + nemesis.level;
@@ -399,7 +412,11 @@ final class Hunt {
         }
         if (shoveIn > 0 && --shoveIn == 0) {
             shove();
-        } else if (shoveIn == 0 && nextShove <= 0 && crowded >= 3 && distance < 4.0 && nemesis.knows(CombatStyle.MELEE)) {
+        } else if (shoveIn == 0
+                && nextShove <= 0
+                && crowded >= 3
+                && distance < 4.0
+                && nemesis.knows(CombatStyle.MELEE)) {
             shoveIn = 15;
             nextShove = 120;
             crowded = 0;
@@ -484,8 +501,8 @@ final class Hunt {
     }
 
     /**
-     * Whether a path ends at the player. What the path says about itself isn't enough: it can be about where the monster was
-     * strolling to, or about the ground far below someone in the air.
+     * Whether a path ends at the player. What the path says about itself isn't enough: it can be about where the
+     * monster was strolling to, or about the ground far below someone in the air.
      */
     static boolean reaches(Path path, ServerPlayer player) {
         if (path == null || path.getEndNode() == null) {
@@ -561,8 +578,10 @@ final class Hunt {
 
     static void vanish(Mob mob) {
         if (mob.level() instanceof ServerLevel level) {
-            level.sendParticles(ParticleTypes.LARGE_SMOKE, mob.getX(), mob.getY(0.5), mob.getZ(), 30, 0.4, 0.8, 0.4, 0.02);
-            level.playSound(null, mob.blockPosition(), SoundEvents.ILLUSIONER_MIRROR_MOVE, SoundSource.HOSTILE, 1.0F, 0.7F);
+            level.sendParticles(
+                    ParticleTypes.LARGE_SMOKE, mob.getX(), mob.getY(0.5), mob.getZ(), 30, 0.4, 0.8, 0.4, 0.02);
+            level.playSound(
+                    null, mob.blockPosition(), SoundEvents.ILLUSIONER_MIRROR_MOVE, SoundSource.HOSTILE, 1.0F, 0.7F);
         }
         mob.discard();
         Grudge.LOG.debug("nemesis {} left", mob.getUUID());

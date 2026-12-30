@@ -12,12 +12,33 @@ import net.minecraft.util.RandomSource;
 
 /**
  * What a nemesis says, from what has happened between it and its player. The lines are in the language file as
- * {@code grudge.say.<topic>.<number>}; {@code %1$s} is the player, {@code %2$s} how often it has killed them. It doesn't
- * repeat one until it has run out of others.
+ * {@code grudge.say.<topic>.<number>}; {@code %1$s} is the player, {@code %2$s} how often it has killed them. It
+ * doesn't repeat one until it has run out of others.
  */
 enum Talk {
-    AFTER_FIRST(5), AFTER_MORE(6), YOU_FLED(4), HURT_BEFORE(3), LOST_YOU(3), CANNOT_REACH(3), HAD_ENOUGH(3), NEARLY_DEAD(5), TAUNT(9), PROVOKED(5), WORTHY(5),
-    WINS(6), DIES(6), NEW_MELEE(3), NEW_RANGED(3), NEW_MAGIC(3), NEW_EXPLOSIVES(3), NEW_PETS(3), SHIELD(3), JUMPS(3), RUNS(3), BOW(4), MOVES(4),
+    AFTER_FIRST(5),
+    AFTER_MORE(6),
+    YOU_FLED(4),
+    HURT_BEFORE(3),
+    LOST_YOU(3),
+    CANNOT_REACH(3),
+    HAD_ENOUGH(3),
+    NEARLY_DEAD(5),
+    TAUNT(9),
+    PROVOKED(5),
+    WORTHY(5),
+    WINS(6),
+    DIES(6),
+    NEW_MELEE(3),
+    NEW_RANGED(3),
+    NEW_MAGIC(3),
+    NEW_EXPLOSIVES(3),
+    NEW_PETS(3),
+    SHIELD(3),
+    JUMPS(3),
+    RUNS(3),
+    BOW(4),
+    MOVES(4),
     THEFT(4), SPELL(4), DODGE(3), MEAL(4),
     SCAR_CUT(2), SCAR_PIERCED(2), SCAR_HEXED(2), SCAR_BLASTED(2), SCAR_MAULED(2), SCAR_BURNED(2);
 
@@ -54,7 +75,10 @@ enum Talk {
         if (fresh.isEmpty()) {
             // all used up: any but the one it said last
             fresh.addAll(all);
-            all.stream().max(Comparator.comparingInt(said::lastIndexOf)).filter(last -> all.size() > 1).ifPresent(fresh::remove);
+            all.stream()
+                    .max(Comparator.comparingInt(said::lastIndexOf))
+                    .filter(last -> all.size() > 1)
+                    .ifPresent(fresh::remove);
         }
         String line = fresh.get(random.nextInt(fresh.size()));
         said.remove(line);

@@ -21,9 +21,9 @@ import net.neoforged.neoforge.event.entity.living.LivingDamageEvent;
 import net.neoforged.neoforge.event.entity.player.PlayerEvent;
 
 /**
- * What a player's gear doesn't show (relics, spells built from parts, bows, summons), learned from their fights: the most
- * damage they did to one monster in 10 seconds. A fight counts once it's over, so nothing gets harder in the middle of
- * it. What a player no longer does is forgotten after an hour or two of play.
+ * What a player's gear doesn't show (relics, spells built from parts, bows, summons), learned from their fights: the
+ * most damage they did to one monster in 10 seconds. A fight counts once it's over, so nothing gets harder in the
+ * middle of it. What a player no longer does is forgotten after an hour or two of play.
  */
 public final class FightMemory {
     private static final String TAG = Grudge.MOD_ID + ":fight_memory";
@@ -59,10 +59,14 @@ public final class FightMemory {
         }
     }
 
-    /** The player behind a hit: their own, or by something that belongs to them. Machines' stand-in players don't count. */
+    /**
+     * The player behind a hit: their own, or by something that belongs to them. Machines' stand-in players don't count.
+     */
     public static ServerPlayer attacker(Entity entity) {
         Entity owner = entity instanceof OwnableEntity pet && !(entity instanceof Player) ? pet.getOwner() : entity;
-        return owner instanceof ServerPlayer player && !(owner instanceof FakePlayer) && !player.isCreative() ? player : null;
+        return owner instanceof ServerPlayer player && !(owner instanceof FakePlayer) && !player.isCreative()
+                ? player
+                : null;
     }
 
     /** Damage a second learned from the player's fights. */

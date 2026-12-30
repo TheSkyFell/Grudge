@@ -26,39 +26,63 @@ final class GrudgeCommands {
     static void register(CommandDispatcher<CommandSourceStack> dispatcher) {
         dispatcher.register(Commands.literal("grudge")
                 .then(Commands.literal("strength")
-                        .executes(context -> strength(context.getSource(), context.getSource().getPlayerOrException()))
-                        .then(Commands.argument("player", EntityArgument.player()).requires(source -> source.hasPermission(2))
-                                .executes(context -> strength(context.getSource(), EntityArgument.getPlayer(context, "player")))))
-                .then(Commands.literal("invasion").requires(source -> source.hasPermission(2))
-                        .then(Commands.literal("start").then(Commands.argument("player", EntityArgument.player())
-                                .then(Commands.argument("invasion", ResourceLocationArgument.id())
-                                        .suggests((context, builder) -> SharedSuggestionProvider
-                                                .suggestResource(Invasions.ids(), builder))
-                                        .executes(context -> run(context.getSource(),
+                        .executes(context -> strength(
+                                context.getSource(), context.getSource().getPlayerOrException()))
+                        .then(Commands.argument("player", EntityArgument.player())
+                                .requires(source -> source.hasPermission(2))
+                                .executes(context ->
+                                        strength(context.getSource(), EntityArgument.getPlayer(context, "player")))))
+                .then(Commands.literal("invasion")
+                        .requires(source -> source.hasPermission(2))
+                        .then(Commands.literal("start")
+                                .then(Commands.argument("player", EntityArgument.player())
+                                        .then(Commands.argument("invasion", ResourceLocationArgument.id())
+                                                .suggests(
+                                                        (context, builder) -> SharedSuggestionProvider.suggestResource(
+                                                                Invasions.ids(), builder))
+                                                .executes(context -> run(
+                                                        context.getSource(),
+                                                        EntityArgument.getPlayer(context, "player"),
+                                                        player -> Invasions.start(
+                                                                player,
+                                                                ResourceLocationArgument.getId(
+                                                                        context, "invasion")))))))
+                        .then(Commands.literal("stop")
+                                .then(Commands.argument("player", EntityArgument.player())
+                                        .executes(context -> run(
+                                                context.getSource(),
                                                 EntityArgument.getPlayer(context, "player"),
-                                                player -> Invasions.start(player,
-                                                        ResourceLocationArgument.getId(context, "invasion")))))))
-                        .then(Commands.literal("stop").then(Commands.argument("player", EntityArgument.player())
-                                .executes(context -> run(context.getSource(), EntityArgument.getPlayer(context, "player"),
-                                        Invasions::stop)))))
+                                                Invasions::stop)))))
                 .then(Commands.literal("nemesis")
                         .executes(context -> {
-                            Component page = NemesisSystem.page(context.getSource().getPlayerOrException());
+                            Component page =
+                                    NemesisSystem.page(context.getSource().getPlayerOrException());
                             context.getSource().sendSuccess(() -> page, false);
                             return 1;
                         })
-                        .then(Commands.literal("info").requires(source -> source.hasPermission(2)).then(Commands.argument("player", EntityArgument.player())
-                                .executes(context -> {
-                                    Component text = NemesisSystem.describe(EntityArgument.getPlayer(context, "player"));
-                                    context.getSource().sendSuccess(() -> text, false);
-                                    return 1;
-                                })))
-                        .then(Commands.literal("send").requires(source -> source.hasPermission(2)).then(Commands.argument("player", EntityArgument.player())
-                                .executes(context -> run(context.getSource(), EntityArgument.getPlayer(context, "player"),
-                                        NemesisSystem::send))))
-                        .then(Commands.literal("forget").requires(source -> source.hasPermission(2)).then(Commands.argument("player", EntityArgument.player())
-                                .executes(context -> run(context.getSource(), EntityArgument.getPlayer(context, "player"),
-                                        NemesisSystem::forget))))));
+                        .then(Commands.literal("info")
+                                .requires(source -> source.hasPermission(2))
+                                .then(Commands.argument("player", EntityArgument.player())
+                                        .executes(context -> {
+                                            Component text =
+                                                    NemesisSystem.describe(EntityArgument.getPlayer(context, "player"));
+                                            context.getSource().sendSuccess(() -> text, false);
+                                            return 1;
+                                        })))
+                        .then(Commands.literal("send")
+                                .requires(source -> source.hasPermission(2))
+                                .then(Commands.argument("player", EntityArgument.player())
+                                        .executes(context -> run(
+                                                context.getSource(),
+                                                EntityArgument.getPlayer(context, "player"),
+                                                NemesisSystem::send))))
+                        .then(Commands.literal("forget")
+                                .requires(source -> source.hasPermission(2))
+                                .then(Commands.argument("player", EntityArgument.player())
+                                        .executes(context -> run(
+                                                context.getSource(),
+                                                EntityArgument.getPlayer(context, "player"),
+                                                NemesisSystem::forget))))));
     }
 
     private static int strength(CommandSourceStack source, ServerPlayer player) {
@@ -69,7 +93,8 @@ final class GrudgeCommands {
         return (int) strength;
     }
 
-    private static int run(CommandSourceStack source, ServerPlayer player, Action action) throws CommandSyntaxException {
+    private static int run(CommandSourceStack source, ServerPlayer player, Action action)
+            throws CommandSyntaxException {
         if (action.run(player)) {
             source.sendSuccess(() -> Component.translatable("grudge.command.done"), true);
             return 1;

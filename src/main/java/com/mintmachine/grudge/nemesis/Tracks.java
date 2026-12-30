@@ -13,7 +13,10 @@ import net.neoforged.neoforge.event.entity.player.PlayerEvent;
 import net.neoforged.neoforge.event.server.ServerStoppedEvent;
 import net.neoforged.neoforge.event.tick.ServerTickEvent;
 
-/** Where players in a fight have just been, and what that says about them: whether they keep on or turn, and when they eat. */
+/**
+ * Where players in a fight have just been, and what that says about them: whether they keep on or turn, and when they
+ * eat.
+ */
 final class Tracks {
     /** Ticks after the last hit that still count as a fight. */
     private static final int FIGHT = 200;
@@ -70,7 +73,8 @@ final class Tracks {
                 StyleMemory.ate(player, player.getHealth() / player.getMaxHealth());
             }
         });
-        NeoForge.EVENT_BUS.addListener((PlayerEvent.PlayerLoggedOutEvent event) -> TRACKS.remove(event.getEntity().getUUID()));
+        NeoForge.EVENT_BUS.addListener((PlayerEvent.PlayerLoggedOutEvent event) ->
+                TRACKS.remove(event.getEntity().getUUID()));
         NeoForge.EVENT_BUS.addListener((ServerStoppedEvent event) -> TRACKS.clear());
     }
 
@@ -86,7 +90,8 @@ final class Tracks {
         Vec3 went = track.velocity(2, 2);
         boolean same = goes != null && went != null && goes.horizontalDistance() > MOVES
                 && goes.x * went.x + goes.z * went.z > 0.5 * goes.horizontalDistance() * went.horizontalDistance();
-        track.steady[(track.count - 1) % KEEPS] = same && track.count > 1 ? track.steady[(track.count - 2) % KEEPS] + 1 : 0;
+        track.steady[(track.count - 1) % KEEPS] =
+                same && track.count > 1 ? track.steady[(track.count - 2) % KEEPS] + 1 : 0;
         if (track.count % 5 != 0) {
             return;
         }
@@ -97,7 +102,10 @@ final class Tracks {
         }
         Vec3 near = track.ago(Foresight.FAR - Foresight.NEAR).subtract(start);
         Vec3 far = track.ago(0).subtract(start);
-        StyleMemory.turned(player, track.steady[(track.count - 1 - Foresight.FAR) % KEEPS], Foresight.kept(before.x, before.z, near.x, near.z, Foresight.NEAR),
+        StyleMemory.turned(
+                player,
+                track.steady[(track.count - 1 - Foresight.FAR) % KEEPS],
+                Foresight.kept(before.x, before.z, near.x, near.z, Foresight.NEAR),
                 Foresight.kept(before.x, before.z, far.x, far.z, Foresight.FAR));
     }
 
@@ -105,7 +113,9 @@ final class Tracks {
     static Vec3 velocity(ServerPlayer player) {
         Track track = TRACKS.get(player.getUUID());
         Vec3 velocity = track == null ? null : track.velocity(0, 2);
-        return velocity == null || velocity.horizontalDistance() < 0.03 ? Vec3.ZERO : new Vec3(velocity.x, 0.0, velocity.z);
+        return velocity == null || velocity.horizontalDistance() < 0.03
+                ? Vec3.ZERO
+                : new Vec3(velocity.x, 0.0, velocity.z);
     }
 
     /** Ticks since they last turned or stood still. */

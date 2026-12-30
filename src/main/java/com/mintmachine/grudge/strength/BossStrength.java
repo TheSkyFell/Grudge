@@ -65,8 +65,8 @@ final class BossStrength {
             scale(boss, fighters.multiplier());
             data.putInt(PLAYERS, fighters.players());
         } else if (fighters.players() > data.getInt(PLAYERS)) {
-            // someone joined: the boss can grow, so a weak player can't start the fight for a strong one. It never shrinks
-            // during a fight, and nobody leaving or dying changes it.
+            // someone joined: the boss can grow, so a weak player can't start the fight for a strong one. It never
+            // shrinks during a fight, and nobody leaving or dying changes it.
             AttributeInstance max = boss.getAttribute(Attributes.MAX_HEALTH);
             AttributeModifier set = max == null ? null : max.getModifier(MobHealth.MODIFIER);
             if (fighters.multiplier() > 1.0 + (set == null ? 0.0 : set.amount())) {
