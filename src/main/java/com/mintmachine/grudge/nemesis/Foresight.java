@@ -24,9 +24,9 @@ final class Foresight {
         return speed <= 0.0 ? 0.0 : Math.clamp((movedX * velocityX + movedZ * velocityZ) / (speed * ticks), -1.0, 1.2);
     }
 
-    /** How well it aims: it leaves a little to chance until it's at the top. */
-    static double skill(int level) {
-        return Math.min(1.0, 0.5 + 0.1 * level);
+    /** How far it can be off about its player's speed, as a part of it: this much at level II, a third less with each level. */
+    static double misjudges(double atLevelTwo, int level) {
+        return atLevelTwo * Math.pow(2.0 / 3.0, level - 2);
     }
 
     /** Ticks until something this fast meets someone moving, in the plane. */

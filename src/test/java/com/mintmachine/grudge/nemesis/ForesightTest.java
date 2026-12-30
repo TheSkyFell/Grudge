@@ -74,4 +74,14 @@ class ForesightTest {
         assertEquals("", SpellText.version(List.of("a:glyph_touch", "a:glyph_break"), List.of(false, false), allowed));
         assertEquals("a:glyph_harm a:glyph_snare", SpellText.kind("a:glyph_harm " + amplify + " a:glyph_snare"));
     }
+
+    @Test
+    void aimsBetterWithEachLevel() {
+        for (int level = 1; level < 5; level++) {
+            assertTrue(Foresight.misjudges(0.9, level) > Foresight.misjudges(0.9, level + 1));
+        }
+        assertEquals(0.9, Foresight.misjudges(0.9, 2), 1.0E-9);
+        assertEquals(0.4, Foresight.misjudges(0.9, 4), 1.0E-9);
+        assertEquals(0.0, Foresight.misjudges(0.0, 2), 1.0E-9);
+    }
 }

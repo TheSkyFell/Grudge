@@ -186,7 +186,7 @@ final class Hunt {
             return;
         }
         double ticks = Foresight.flight(player.getX() - shot.getX(), player.getZ() - shot.getZ(), walks.x, walks.z, speed);
-        shot.setDeltaMovement(flight.add(walks.scale(nemesis.leads(ticks, Tracks.sinceTurn(player)))));
+        shot.setDeltaMovement(flight.add(walks.scale(nemesis.leads(ticks, Tracks.sinceTurn(player), mob.getRandom().nextDouble() * 2.0 - 1.0))));
     }
 
     private void speakOfMoves(ServerPlayer player) {

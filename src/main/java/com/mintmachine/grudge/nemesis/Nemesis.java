@@ -116,12 +116,17 @@ final class Nemesis {
         return predicts() && turns.turns();
     }
 
-    /** What part of its player's speed it aims ahead by, for a shot that takes this long. */
-    double leads(double ticks, int sinceTurn) {
+    /**
+     * What part of its player's speed it aims ahead by, for a shot that takes this long.
+     *
+     * @param luck from -1 to 1: how far it's off this time, too short or too far
+     */
+    double leads(double ticks, int sinceTurn, double luck) {
         if (level < GrudgeConfig.NEMESIS_LEADS_FROM.get()) {
             return 0.0;
         }
-        return Foresight.skill(level) * (predicts() ? turns.bet(sinceTurn, ticks) : 1.0);
+        double off = Foresight.misjudges(GrudgeConfig.NEMESIS_AIM_ERROR.get(), level) * luck;
+        return (predicts() ? turns.bet(sinceTurn, ticks) : 1.0) + off;
     }
 
     /** Takes over the spells it was hit with, most often first; what it had before comes after them. */

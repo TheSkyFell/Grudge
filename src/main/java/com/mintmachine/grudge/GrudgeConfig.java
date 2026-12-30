@@ -55,6 +55,7 @@ public final class GrudgeConfig {
     public static final ModConfigSpec.IntValue NEMESIS_ROLL_SECONDS;
     public static final ModConfigSpec.IntValue NEMESIS_CLIMBS;
     public static final ModConfigSpec.IntValue NEMESIS_LEADS_FROM;
+    public static final ModConfigSpec.DoubleValue NEMESIS_AIM_ERROR;
     public static final ModConfigSpec.IntValue NEMESIS_PREDICTS_FROM;
     public static final ModConfigSpec.IntValue NEMESIS_SPELLS_FROM;
     public static final ModConfigSpec.IntValue NEMESIS_SPELL_SECONDS;
@@ -151,6 +152,8 @@ public final class GrudgeConfig {
         NEMESIS_CLIMBS = b.comment("How many blocks up it can climb.").defineInRange("climbs", 5, 1, 32);
         NEMESIS_LEADS_FROM = b.comment("From this level it aims arrows and spells at where its player is going. 6: never.")
                 .defineInRange("aims_ahead_from_level", 2, 1, 6);
+        NEMESIS_AIM_ERROR = b.comment("How far it can misjudge its player's speed when it aims ahead, at level II: 0.9 is up to 90% too slow or too fast.",
+                "A third less with each level: 0.6, 0.4 and 0.27 at level V. 0: never wrong.").defineInRange("aim_error", 0.9, 0.0, 3.0);
         NEMESIS_PREDICTS_FROM = b.comment("From this level it goes by what its player usually does: how often they turn, when they jump aside from a spell,",
                 "how badly hurt they are when they stop to eat. 6: never.").defineInRange("predicts_from_level", 3, 1, 6);
         NEMESIS_SPELLS_FROM = b.comment("With Ars Nouveau: from this level it casts one spell of its own kind and one it was hit with by its player, and from",
