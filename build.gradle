@@ -65,6 +65,8 @@ tasks.withType(JavaCompile).configureEach {
 }
 
 tasks.named('jar', Jar) {
+    // Also holds the licence of Adaptive Nemesis, which has to come with every copy
+    from 'LICENSE'
     manifest {
         attributes([
                 'Implementation-Title'  : project.mod_name,
