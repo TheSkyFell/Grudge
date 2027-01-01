@@ -184,12 +184,15 @@ final class Hunt {
         return seen;
     }
 
-    /** Aims something it has just shot at where its player will be. */
+    /** Aims something it has just shot at where its player will be, or lets it stray: it then goes where they are. */
     void aim(Projectile shot, ServerPlayer player) {
         Vec3 flight = shot.getDeltaMovement();
         Vec3 walks = Tracks.velocity(player);
         double speed = flight.length();
         if (speed < 0.1 || walks == Vec3.ZERO || player.level() != mob.level()) {
+            return;
+        }
+        if (mob.getRandom().nextDouble() < GrudgeConfig.NEMESIS_STRAY_SHOTS.get()) {
             return;
         }
         double ticks =

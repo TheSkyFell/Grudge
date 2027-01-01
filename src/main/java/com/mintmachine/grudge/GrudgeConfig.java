@@ -59,6 +59,7 @@ public final class GrudgeConfig {
     public static final ModConfigSpec.IntValue NEMESIS_CLIMBS;
     public static final ModConfigSpec.IntValue NEMESIS_LEADS_FROM;
     public static final ModConfigSpec.DoubleValue NEMESIS_AIM_ERROR;
+    public static final ModConfigSpec.DoubleValue NEMESIS_STRAY_SHOTS;
     public static final ModConfigSpec.IntValue NEMESIS_PREDICTS_FROM;
     public static final ModConfigSpec.IntValue NEMESIS_SPELLS_FROM;
     public static final ModConfigSpec.IntValue NEMESIS_SPELL_SECONDS;
@@ -218,6 +219,11 @@ public final class GrudgeConfig {
                                 + " too slow or too fast.",
                         "A third less with each level: 0.6, 0.4 and 0.27 at level V. 0: never wrong.")
                 .defineInRange("aim_error", 0.9, 0.0, 3.0);
+        NEMESIS_STRAY_SHOTS = b.comment(
+                        "The share of its arrows and spells that it aims at where its player is, not where they are"
+                                + " going, at every level:",
+                        "0.15 is about one in seven. They miss someone who keeps moving. 0: none.")
+                .defineInRange("stray_shots", 0.15, 0.0, 1.0);
         NEMESIS_PREDICTS_FROM = b.comment(
                         "From this level it goes by what its player usually does: how often they turn, when they jump"
                                 + " aside from a spell,",
