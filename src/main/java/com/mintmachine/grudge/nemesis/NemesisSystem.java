@@ -1,11 +1,11 @@
 package com.mintmachine.grudge.nemesis;
 
 import java.util.ArrayList;
-import java.util.HashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.UUID;
+import java.util.concurrent.ConcurrentHashMap;
 
 import com.mintmachine.grudge.arms.Arms;
 import com.mintmachine.grudge.Grudge;
@@ -90,9 +90,9 @@ public final class NemesisSystem {
     private static final TagKey<EntityType<?>> NEVER =
             TagKey.create(Registries.ENTITY_TYPE, Grudge.id("never_nemesis"));
     /** Hunts now, by player. */
-    private static final Map<UUID, Hunt> HUNTS = new HashMap<>();
+    private static final Map<UUID, Hunt> HUNTS = new ConcurrentHashMap<>();
     /** Monsters that just made their kill and are about to leave, with the tick they do. */
-    private static final Map<Mob, Integer> LEAVING = new HashMap<>();
+    private static final Map<Mob, Integer> LEAVING = new ConcurrentHashMap<>();
 
     private NemesisSystem() {
     }

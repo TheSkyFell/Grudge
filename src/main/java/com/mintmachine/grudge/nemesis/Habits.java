@@ -1,8 +1,8 @@
 package com.mintmachine.grudge.nemesis;
 
-import java.util.HashMap;
 import java.util.Map;
 import java.util.UUID;
+import java.util.concurrent.ConcurrentHashMap;
 
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.LivingEntity;
@@ -30,7 +30,7 @@ final class Habits {
         }
     }
 
-    private static final Map<UUID, Watch> WATCHES = new HashMap<>();
+    private static final Map<UUID, Watch> WATCHES = new ConcurrentHashMap<>();
 
     private Habits() {
     }

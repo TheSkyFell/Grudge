@@ -1,8 +1,8 @@
 package com.mintmachine.grudge.nemesis;
 
-import java.util.HashMap;
 import java.util.Map;
 import java.util.UUID;
+import java.util.concurrent.ConcurrentHashMap;
 
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.item.UseAnim;
@@ -49,7 +49,7 @@ final class Tracks {
         }
     }
 
-    private static final Map<UUID, Track> TRACKS = new HashMap<>();
+    private static final Map<UUID, Track> TRACKS = new ConcurrentHashMap<>();
 
     private Tracks() {
     }

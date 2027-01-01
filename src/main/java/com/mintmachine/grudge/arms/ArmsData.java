@@ -1,6 +1,7 @@
 package com.mintmachine.grudge.arms;
 
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.Comparator;
 import java.util.IdentityHashMap;
 import java.util.List;
@@ -44,7 +45,7 @@ final class ArmsData {
 
     private static volatile List<Set> sets = List.of();
     /** What the parts make; empty when they make nothing. */
-    private static final Map<Weapon, ItemStack> MADE = new IdentityHashMap<>();
+    private static final Map<Weapon, ItemStack> MADE = Collections.synchronizedMap(new IdentityHashMap<>());
 
     private ArmsData() {
     }

@@ -1,8 +1,8 @@
 package com.mintmachine.grudge.strength;
 
-import java.util.HashMap;
 import java.util.Map;
 import java.util.UUID;
+import java.util.concurrent.ConcurrentHashMap;
 
 import com.mintmachine.grudge.GrudgeConfig;
 
@@ -20,7 +20,7 @@ public final class Strength {
     private record Known(double strength, long tick) {
     }
 
-    private static final Map<UUID, Known> KNOWN = new HashMap<>();
+    private static final Map<UUID, Known> KNOWN = new ConcurrentHashMap<>();
 
     private Strength() {
     }

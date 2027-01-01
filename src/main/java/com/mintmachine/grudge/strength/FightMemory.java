@@ -1,8 +1,8 @@
 package com.mintmachine.grudge.strength;
 
-import java.util.HashMap;
 import java.util.Map;
 import java.util.UUID;
+import java.util.concurrent.ConcurrentHashMap;
 
 import com.mintmachine.grudge.Grudge;
 import com.mintmachine.grudge.GrudgeConfig;
@@ -29,7 +29,7 @@ public final class FightMemory {
     private static final String TAG = Grudge.MOD_ID + ":fight_memory";
     /** Seconds without a hit after which a fight with one monster is over. */
     private static final long FIGHT_OVER = 30L;
-    private static final Map<UUID, Map<UUID, DamageWindow>> FIGHTS = new HashMap<>();
+    private static final Map<UUID, Map<UUID, DamageWindow>> FIGHTS = new ConcurrentHashMap<>();
 
     private FightMemory() {
     }
@@ -53,7 +53,7 @@ public final class FightMemory {
         ServerPlayer player = attacker(event.getSource().getEntity());
         if (player != null) {
             // a hit past what the monster has doesn't show more strength
-            FIGHTS.computeIfAbsent(player.getUUID(), id -> new HashMap<>())
+            FIGHTS.computeIfAbsent(player.getUUID(), id -> new ConcurrentHashMap<>())
                     .computeIfAbsent(target.getUUID(), id -> new DamageWindow())
                     .add(second(player), Math.min(event.getNewDamage(), target.getMaxHealth()));
         }

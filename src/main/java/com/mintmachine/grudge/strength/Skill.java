@@ -1,8 +1,8 @@
 package com.mintmachine.grudge.strength;
 
-import java.util.HashMap;
 import java.util.Map;
 import java.util.UUID;
+import java.util.concurrent.ConcurrentHashMap;
 
 import com.mintmachine.grudge.GrudgeConfig;
 
@@ -24,7 +24,7 @@ final class Skill {
     private record State(double value, long tick) {
     }
 
-    private static final Map<UUID, State> STATES = new HashMap<>();
+    private static final Map<UUID, State> STATES = new ConcurrentHashMap<>();
 
     private Skill() {
     }

@@ -1,10 +1,10 @@
 package com.mintmachine.grudge.invasion;
 
 import java.util.ArrayList;
-import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
+import java.util.concurrent.ConcurrentHashMap;
 
 import com.mintmachine.grudge.GrudgeConfig;
 
@@ -42,7 +42,7 @@ final class InvasionStorm {
     private record Shown(ResourceKey<Level> level, float strength) {
     }
 
-    private static final Map<UUID, Shown> SHOWN = new HashMap<>();
+    private static final Map<UUID, Shown> SHOWN = new ConcurrentHashMap<>();
 
     private InvasionStorm() {
     }

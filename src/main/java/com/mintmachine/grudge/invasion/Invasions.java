@@ -6,6 +6,7 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
+import java.util.concurrent.ConcurrentHashMap;
 
 import com.google.gson.Gson;
 import com.google.gson.JsonElement;
@@ -53,7 +54,7 @@ import net.neoforged.neoforge.event.tick.ServerTickEvent;
 public final class Invasions {
     private static final String KILLS = Grudge.MOD_ID + ":undead_kills";
     private static volatile Map<Item, List<ResourceLocation>> drinks = Map.of();
-    private static final Map<UUID, Invasion> ACTIVE = new HashMap<>();
+    private static final Map<UUID, Invasion> ACTIVE = new ConcurrentHashMap<>();
 
     private Invasions() {
     }
